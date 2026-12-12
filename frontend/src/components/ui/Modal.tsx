@@ -19,9 +19,9 @@ export interface ModalProps {
 }
 
 const sizeClasses: Record<ModalSize, string> = {
-  sm: "max-w-md",
-  md: "max-w-lg",
-  lg: "max-w-2xl",
+  sm: "max-w-[460px]",
+  md: "max-w-[580px]",
+  lg: "max-w-[780px]",
 };
 
 export function Modal({
@@ -63,20 +63,20 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`w-full ${sizeClasses[size]} rounded border border-[#d5dbdb] bg-white shadow-xl focus:outline-none`}
+        className={`w-full ${sizeClasses[size]} rounded-[4px] border border-[#d5dbdb] bg-white shadow-lg focus:outline-none`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#eaeded] px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-[#eaeded] bg-[#fafafa] px-5 py-3.5">
           <div>
             <h2
               id={titleId}
-              className="text-base font-semibold text-[#16191f]"
+              className="text-[18px] leading-6 font-bold text-[#16191f]"
             >
               {title}
             </h2>
             {description ? (
               <p
                 id={descriptionId}
-                className="mt-1 text-xs text-[#545b64]"
+                className="mt-0.5 text-[12px] leading-4 text-[#545b64]"
               >
                 {description}
               </p>
@@ -87,15 +87,17 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="rounded p-1 text-[#545b64] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+              className="rounded-[2px] p-1 text-[#545b64] hover:bg-[#eaeded] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
-        <div className="px-5 py-4 text-sm text-[#16191f]">{children}</div>
+        <div className="px-5 py-4 text-[13px] leading-5 text-[#16191f]">
+          {children}
+        </div>
         {footer ? (
-          <div className="flex items-center justify-end gap-2.5 border-t border-[#eaeded] bg-[#fafafa] px-5 py-3">
+          <div className="flex items-center justify-end gap-2 border-t border-[#eaeded] bg-[#fafafa] px-5 py-3">
             {footer}
           </div>
         ) : null}

@@ -1,16 +1,252 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --console-header-bg: #232f3e;
-  --console-accent: #ff9900;
-  --console-surface: #ffffff;
-  --console-canvas: #f2f3f3;
-  --console-border: #d5dbdb;
-  --console-text: #16191f;
-  --console-muted: #545b64;
+  /* AWS Management Console / Cloudscape Light Mode Tokens */
+  --console-font-sans: var(--font-open-sans), "Open Sans", "Helvetica Neue", Roboto, Arial, sans-serif;
+  --console-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* AWS Global Top Navigation (Dark Header) */
+  --awsui-color-top-nav-bg: #0f141a;
+  --awsui-color-top-nav-hover: #1f2933;
+  --awsui-color-top-nav-border: #354150;
+  --awsui-color-top-nav-text: #ffffff;
+  --awsui-color-top-nav-muted: #d1d5db;
+  --awsui-color-aws-orange: #ff9900;
+
+  /* Surfaces & Canvas */
+  --awsui-color-canvas: #f2f3f3;
+  --awsui-color-surface: #ffffff;
+  --awsui-color-surface-header: #fafafa;
+  --awsui-color-surface-hover: #f2f8fd;
+
+  /* Borders & Dividers */
+  --awsui-color-border-container: #d5dbdb;
+  --awsui-color-border-divider: #eaeded;
+  --awsui-color-border-input: #879596;
+  --awsui-color-border-input-focus: #0972d3;
+
+  /* Typography */
+  --awsui-color-text-primary: #16191f;
+  --awsui-color-text-secondary: #414d5c;
+  --awsui-color-text-muted: #545b64;
+
+  /* Interactive & Semantic Colors (AWS Console Orange Primary + Cloudscape Blue Links) */
+  --awsui-color-primary: #ec7211;
+  --awsui-color-primary-hover: #eb5f07;
+  --awsui-color-primary-active: #c85103;
+  --awsui-color-link: #0972d3;
+  --awsui-color-link-hover: #033160;
+  --awsui-color-danger: #d13212;
+  --awsui-color-danger-hover: #b52a0e;
+  --awsui-color-success: #037f0c;
+  --awsui-color-warning: #8d6605;
+
+  /* Tight AWS Console Geometry & Subtle Elevation */
+  --awsui-radius-container: 4px;
+  --awsui-radius-button: 3px;
+  --awsui-radius-input: 3px;
+  --awsui-radius-dropdown: 4px;
+  --awsui-radius-alert: 3px;
+  --awsui-shadow-container: 0 1px 1px 0 rgba(0, 28, 36, 0.08);
+}
+
+:root.dark {
+  /* AWS Management Console / Cloudscape Dark Mode Tokens */
+  --awsui-color-canvas: #0f1b2a;
+  --awsui-color-surface: #192534;
+  --awsui-color-surface-header: #1f2e40;
+  --awsui-color-surface-hover: #1e3148;
+
+  --awsui-color-border-container: #354150;
+  --awsui-color-border-divider: #2a3644;
+  --awsui-color-border-input: #5f6b7a;
+  --awsui-color-border-input-focus: #539fe5;
+
+  --awsui-color-text-primary: #f2f3f3;
+  --awsui-color-text-secondary: #d1d5db;
+  --awsui-color-text-muted: #9ba7b6;
+
+  --awsui-color-link: #539fe5;
+  --awsui-color-link-hover: #89bdee;
+  --awsui-color-danger: #ff7a66;
+  --awsui-color-danger-hover: #ff9b8c;
+  --awsui-color-success: #29ad32;
+  --awsui-color-warning: #f2c94c;
+
+  --awsui-shadow-container: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
 }
 
 body {
-  background-color: var(--console-canvas);
-  color: var(--console-text);
+  font-family: var(--console-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  background-color: var(--awsui-color-canvas);
+  color: var(--awsui-color-text-primary);
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--console-font-mono);
+}
+
+.awsui-container {
+  background-color: var(--awsui-color-surface);
+  border-radius: var(--awsui-radius-container);
+  border: 1px solid var(--awsui-color-border-container);
+  box-shadow: var(--awsui-shadow-container);
+}
+
+/* AWS Cloudscape Dark Mode surface, text, border, and interactive overrides */
+.dark body {
+  background-color: var(--awsui-color-canvas);
+  color: var(--awsui-color-text-primary);
+}
+
+.dark .bg-white {
+  background-color: #192534;
+}
+
+.dark .bg-\[\#ffffff\] {
+  background-color: #1f2e40;
+}
+
+.dark .bg-\[\#f2f3f3\] {
+  background-color: #0f1b2a;
+}
+
+.dark .bg-\[\#fafafa\],
+.dark .bg-\[\#f9fafb\] {
+  background-color: #1f2e40;
+}
+
+.dark .bg-\[\#f2f8fd\],
+.dark .bg-\[\#f1faff\] {
+  background-color: #122940;
+}
+
+.dark .bg-\[\#fdf3f1\] {
+  background-color: #2c1618;
+}
+
+.dark .bg-\[\#f2f8f0\] {
+  background-color: #122b18;
+}
+
+.dark .bg-\[\#fffce9\] {
+  background-color: #2d250d;
+}
+
+.dark .bg-\[\#eaeded\] {
+  background-color: #2a3644;
+}
+
+.dark .text-\[\#16191f\],
+.dark .text-\[\#000716\] {
+  color: #f2f3f3;
+}
+
+.dark .text-\[\#414d5c\] {
+  color: #d1d5db;
+}
+
+.dark .text-\[\#545b64\],
+.dark .text-\[\#5f6b7a\],
+.dark .text-\[\#687078\] {
+  color: #9ba7b6;
+}
+
+.dark .text-\[\#0972d3\] {
+  color: #539fe5;
+}
+
+.dark .text-\[\#d13212\] {
+  color: #ff7a66;
+}
+
+.dark .text-\[\#037f0c\] {
+  color: #29ad32;
+}
+
+.dark .text-\[\#8d6605\] {
+  color: #f2c94c;
+}
+
+.dark .border-\[\#d5dbdb\] {
+  border-color: #354150;
+}
+
+.dark .border-\[\#eaeded\],
+.dark .border-\[\#e9ebed\] {
+  border-color: #2a3644;
+}
+
+.dark .border-\[\#879596\],
+.dark .border-\[\#545b64\] {
+  border-color: #5f6b7a;
+}
+
+.dark .border-\[\#0972d3\] {
+  border-color: #539fe5;
+}
+
+.dark .border-\[\#d13212\] {
+  border-color: #ff7a66;
+}
+
+.dark .hover\:bg-\[\#fafafa\]:hover,
+.dark .hover\:bg-\[\#f2f3f3\]:hover,
+.dark .hover\:bg-\[\#eaeded\]:hover {
+  background-color: #233346;
+}
+
+.dark .hover\:bg-\[\#f2f8fd\]:hover {
+  background-color: #1a3552;
+}
+
+.dark .hover\:bg-\[\#fdf3f1\]:hover {
+  background-color: #3a1c1f;
+}
+
+.dark .hover\:text-\[\#16191f\]:hover,
+.dark .hover\:text-\[\#000716\]:hover {
+  color: #ffffff;
+}
+
+.dark .hover\:text-\[\#033160\]:hover {
+  color: #89bdee;
+}
+
+.dark .hover\:text-\[\#0972d3\]:hover {
+  color: #89bdee;
+}
+
+.dark .hover\:text-\[\#99220a\]:hover {
+  color: #ff9b8c;
+}
+
+.dark .hover\:border-\[\#16191f\]:hover {
+  border-color: #9ba7b6;
+}
+
+.dark .placeholder\:text-\[\#687078\]::placeholder {
+  color: #7d8998;
+}
+
+.dark select option {
+  background-color: #192534;
+  color: #f2f3f3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

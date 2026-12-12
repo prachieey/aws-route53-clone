@@ -1,7 +1,11 @@
-import { apiRequest } from "@/lib/api-client";
+import { apiDownload, apiRequest } from "@/lib/api-client";
 import type {
+  BindImportPayload,
+  BindImportResponse,
+  BulkDeleteDnsRecordsResponse,
   CreateDnsRecordPayload,
   DnsRecord,
+  ExportFormat,
   ListDnsRecordsParams,
   PaginatedResponse,
   UpdateDnsRecordPayload,
@@ -115,5 +119,49 @@ export async function deleteDnsRecord(
   return apiRequest<void>(
     `${zoneRecordsBasePath(zoneId)}/${encodeURIComponent(recordId)}`,
     { method: "DELETE" }
+  );
+}
+
+export async function bulkDeleteDnsRecords(
+  zoneId: string,
+  recordIds: readonly string[]
+): Promise<BulkDeleteDnsRecordsResponse> {
+  return apiRequest<BulkDeleteDnsRecordsResponse>(
+    `${zoneRecordsBasePath(zoneId)}/bulk-delete`,
+    {
+      method: "POST",
+      body: JSON.stringify({ record_ids: [...recordIds] }),
+    }
+  );
+}
+
+export async function importBindZone(
+  zoneId: string,
+  payload: BindImportPayload
+): Promise<BindImportResponse> {
+  return apiRequest<BindImportResponse>(
+    `${zoneRecordsBasePath(zoneId)}/import-bind`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function exportHostedZone(
+  zoneId: string,
+  zoneName: string,
+  format: ExportFormat,
+  recordIds?: readonly string[]
+): Promise<string> {
+  const query = new URLSearchParams({ format });
+  if (recordIds && recordIds.length > 0) {
+    query.set("record_ids", recordIds.join(","));
+  }
+  const extension = format === "bind" ? "zone" : "json";
+  const fallback = `${zoneName}.${extension}`;
+  return apiDownload(
+    `/hosted-zones/${encodeURIComponent(zoneId)}/export?${query.toString()}`,
+    fallback
   );
 }

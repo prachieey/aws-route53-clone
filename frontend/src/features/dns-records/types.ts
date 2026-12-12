@@ -113,3 +113,50 @@ export type RecordValueRow =
   | MxValueRow
   | SrvValueRow
   | CaaValueRow;
+
+export interface BulkDeleteDnsRecordsResponse {
+  deleted_ids: string[];
+  not_found_ids: string[];
+  deleted_count: number;
+}
+
+export type BindPreviewStatus = "ready" | "conflict" | "invalid";
+
+export interface BindImportPreviewItem {
+  name: string;
+  record_type: DnsRecordType;
+  ttl: number;
+  values: string[];
+  line_numbers: number[];
+  status: BindPreviewStatus;
+  reason: string | null;
+}
+
+export interface BindImportErrorItem {
+  line: number;
+  raw_line: string;
+  message: string;
+}
+
+export interface BindImportPayload {
+  content: string;
+  dry_run: boolean;
+  skip_conflicts?: boolean;
+}
+
+export interface BindImportResponse {
+  dry_run: boolean;
+  zone_id: string;
+  zone_name: string;
+  total_parsed: number;
+  ready_count: number;
+  conflict_count: number;
+  invalid_count: number;
+  imported_count: number;
+  records: BindImportPreviewItem[];
+  imported_records: DnsRecord[];
+  errors: BindImportErrorItem[];
+  warnings: string[];
+}
+
+export type ExportFormat = "json" | "bind";

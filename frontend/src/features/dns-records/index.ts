@@ -1,4 +1,8 @@
 export {
+  BindImportModal,
+  type BindImportModalProps,
+} from "./BindImportModal";
+export {
   DnsRecordsSection,
   type DnsRecordsSectionProps,
 } from "./DnsRecordsSection";
@@ -19,9 +23,12 @@ export {
   type RecordValuesEditorProps,
 } from "./RecordValuesEditor";
 export {
+  bulkDeleteDnsRecords,
   createDnsRecord,
   deleteDnsRecord,
+  exportHostedZone,
   getDnsRecord,
+  importBindZone,
   listDnsRecords,
   updateDnsRecord,
 } from "./dns-records-api";
@@ -52,12 +59,19 @@ export {
 export {
   SUPPORTED_CAA_TAGS,
   SUPPORTED_DNS_RECORD_TYPES,
+  type BindImportErrorItem,
+  type BindImportPayload,
+  type BindImportPreviewItem,
+  type BindImportResponse,
+  type BindPreviewStatus,
+  type BulkDeleteDnsRecordsResponse,
   type CaaTag,
   type CaaValueRow,
   type CreateDnsRecordPayload,
   type DnsRecord,
   type DnsRecordSortBy,
   type DnsRecordType,
+  type ExportFormat,
   type ListDnsRecordsParams,
   type MxValueRow,
   type PaginatedResponse,

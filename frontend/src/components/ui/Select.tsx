@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import type { SelectHTMLAttributes } from "react";
+import { AlertCircle } from "lucide-react";
 
 export interface SelectOption {
   value: string;
@@ -41,11 +42,11 @@ export function Select({
     .join(" ");
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       {label && (
         <label
           htmlFor={selectId}
-          className="text-sm font-semibold text-[#16191f]"
+          className="text-[13px] leading-5 font-bold text-[#16191f]"
         >
           {label}
           {required && (
@@ -61,12 +62,12 @@ export function Select({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy || undefined}
         className={[
-          "block w-full rounded border bg-white px-3 py-2 text-sm text-[#16191f]",
-          "transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0",
+          "block h-[32px] w-full rounded-[3px] border bg-white px-2.5 py-1 text-[13px] leading-5 text-[#16191f]",
+          "transition-colors focus:outline-none focus:ring-1 focus:ring-offset-0",
           error
-            ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]/25"
-            : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]/25",
-          "disabled:cursor-not-allowed disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
+            ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]"
+            : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]",
+          "disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
           className,
         ]
           .filter(Boolean)
@@ -85,12 +86,17 @@ export function Select({
         ))}
       </select>
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-[#d13212]">
+        <p
+          id={errorId}
+          role="alert"
+          className="flex items-start gap-1.5 text-[12px] leading-4 font-medium text-[#d13212]"
+        >
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {error}
         </p>
       )}
       {helperText && !error && (
-        <p id={helperId} className="text-xs text-[#545b64]">
+        <p id={helperId} className="text-[12px] leading-4 text-[#545b64]">
           {helperText}
         </p>
       )}

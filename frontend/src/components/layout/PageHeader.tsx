@@ -15,21 +15,21 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="mb-6 space-y-2">
+    <div className="mb-4 space-y-1.5">
       <Breadcrumb items={breadcrumbs} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#16191f]">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-[22px] leading-7 font-bold tracking-[-0.01em] text-[#16191f]">
             {title}
           </h1>
           {description ? (
-            <p className="mt-1 text-sm text-[#545b64]">{description}</p>
+            <p className="mt-0.5 text-[13px] leading-5 text-[#545b64]">
+              {description}
+            </p>
           ) : null}
         </div>
         {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {actions}
-          </div>
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
         ) : null}
       </div>
     </div>

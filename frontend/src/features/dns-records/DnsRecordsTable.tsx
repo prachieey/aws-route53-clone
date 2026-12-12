@@ -1,15 +1,18 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
-import { Badge, Button, Table, type TableColumn } from "@/components/ui";
+import { useEffect, useRef } from "react";
+import { Button, Table, type TableColumn } from "@/components/ui";
 import type { DnsRecord, DnsRecordSortBy, SortOrder } from "./types";
 
 export interface DnsRecordsTableProps {
   records: readonly DnsRecord[];
   isLoading: boolean;
+  selectedRecordIds: readonly string[];
   sortBy: DnsRecordSortBy;
   sortOrder: SortOrder;
   hasActiveFilters: boolean;
+  onToggleRecord: (recordId: string) => void;
+  onToggleAllRecords: (checked: boolean) => void;
   onSort: (columnKey: DnsRecordSortBy) => void;
   onEdit: (record: DnsRecord) => void;
   onDelete: (record: DnsRecord) => void;
@@ -32,27 +35,72 @@ function isSortableKey(value: string): value is DnsRecordSortBy {
 export function DnsRecordsTable({
   records,
   isLoading,
+  selectedRecordIds,
   sortBy,
   sortOrder,
   hasActiveFilters,
+  onToggleRecord,
+  onToggleAllRecords,
   onSort,
   onEdit,
   onDelete,
   onCreateClick,
   onClearFilters,
 }: DnsRecordsTableProps) {
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const selectedSet = new Set(selectedRecordIds);
+  const visibleSelectedCount = records.filter((rec) =>
+    selectedSet.has(rec.id)
+  ).length;
+  const allVisibleSelected =
+    records.length > 0 && visibleSelectedCount === records.length;
+  const someVisibleSelected =
+    visibleSelectedCount > 0 && visibleSelectedCount < records.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
   const columns: TableColumn<DnsRecord>[] = [
+    {
+      key: "select",
+      header: (
+        <input
+          ref={selectAllRef}
+          type="checkbox"
+          aria-label="Select all records on this page"
+          checked={allVisibleSelected}
+          disabled={records.length === 0 || isLoading}
+          onChange={(event) => onToggleAllRecords(event.target.checked)}
+          className="h-3.5 w-3.5 cursor-pointer accent-[#0972d3] disabled:cursor-not-allowed"
+        />
+      ),
+      widthClassName: "w-10",
+      align: "center",
+      render: (record) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${record.name} ${record.record_type}`}
+          checked={selectedSet.has(record.id)}
+          onChange={() => onToggleRecord(record.id)}
+          className="h-3.5 w-3.5 cursor-pointer accent-[#0972d3]"
+        />
+      ),
+    },
     {
       key: "name",
       header: "Record name",
       sortable: true,
       render: (record) => (
         <div className="min-w-40">
-          <p className="font-mono text-xs font-semibold text-[#16191f]">
+          <p className="font-mono text-[13px] font-semibold text-[#16191f]">
             {record.name}
           </p>
           {record.comment ? (
-            <p className="mt-0.5 line-clamp-1 text-xs text-[#545b64]">
+            <p className="mt-0.5 line-clamp-1 text-[12px] text-[#545b64]">
               {record.comment}
             </p>
           ) : null}
@@ -64,24 +112,16 @@ export function DnsRecordsTable({
       header: "Type",
       sortable: true,
       render: (record) => (
-        <Badge
-          variant={
-            record.record_type === "CNAME"
-              ? "warning"
-              : record.record_type === "A" || record.record_type === "AAAA"
-                ? "info"
-                : "neutral"
-          }
-        >
+        <span className="font-mono text-[13px] font-bold text-[#16191f]">
           {record.record_type}
-        </Badge>
+        </span>
       ),
     },
     {
       key: "routing_policy",
       header: "Routing policy",
       render: (record) => (
-        <span className="capitalize text-xs text-[#545b64]">
+        <span className="capitalize text-[13px] text-[#16191f]">
           {record.routing_policy}
         </span>
       ),
@@ -90,7 +130,7 @@ export function DnsRecordsTable({
       key: "values",
       header: "Value / Route traffic to",
       render: (record) => (
-        <ul className="space-y-0.5 font-mono text-xs text-[#16191f]">
+        <ul className="space-y-0.5 font-mono text-[13px] text-[#16191f]">
           {record.values.map((val, idx) => (
             <li key={`${record.id}-${idx}`} className="break-all">
               {val}
@@ -105,7 +145,7 @@ export function DnsRecordsTable({
       sortable: true,
       align: "right",
       render: (record) => (
-        <span className="tabular-nums text-xs text-[#16191f]">
+        <span className="tabular-nums text-[13px] text-[#16191f]">
           {record.ttl}
         </span>
       ),
@@ -115,28 +155,23 @@ export function DnsRecordsTable({
       header: "Actions",
       align: "right",
       render: (record) => (
-        <div className="inline-flex items-center justify-end gap-1.5">
-          <Button
+        <div className="inline-flex items-center justify-end gap-3 text-[12px]">
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
-            leftIcon={<Pencil className="h-3.5 w-3.5" />}
             aria-label={`Edit ${record.name} ${record.record_type}`}
             onClick={() => onEdit(record)}
+            className="font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
           >
             Edit
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
-            leftIcon={<Trash2 className="h-3.5 w-3.5 text-[#d13212]" />}
             aria-label={`Delete ${record.name} ${record.record_type}`}
-            className="text-[#d13212] hover:bg-[#fdf3f1]"
             onClick={() => onDelete(record)}
+            className="font-semibold text-[#d13212] hover:text-[#99220a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d13212]"
           >
             Delete
-          </Button>
+          </button>
         </div>
       ),
     },
@@ -144,6 +179,7 @@ export function DnsRecordsTable({
 
   return (
     <Table<DnsRecord>
+      embedded
       caption="DNS records"
       columns={columns}
       data={records}

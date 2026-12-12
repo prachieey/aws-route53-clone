@@ -9,7 +9,7 @@ export type SortDirection = "asc" | "desc";
 
 export interface TableColumn<T> {
   key: string;
-  header: string;
+  header: ReactNode;
   sortable?: boolean;
   align?: "left" | "right" | "center";
   widthClassName?: string;
@@ -29,6 +29,7 @@ export interface TableProps<T> {
   emptyDescription?: string;
   emptyAction?: ReactNode;
   caption?: string;
+  embedded?: boolean;
   className?: string;
 }
 
@@ -51,11 +52,16 @@ export function Table<T>({
   emptyDescription = "No matching records were found.",
   emptyAction,
   caption,
+  embedded = false,
   className = "",
 }: TableProps<T>) {
+  const wrapperClass = embedded
+    ? `overflow-x-auto bg-white ${className}`
+    : `awsui-container overflow-x-auto ${className}`;
+
   if (isLoading) {
     return (
-      <div className="rounded border border-[#d5dbdb] bg-white">
+      <div className={embedded ? "bg-white py-6" : "awsui-container py-6"}>
         <LoadingState message={loadingLabel} />
       </div>
     );
@@ -67,17 +73,16 @@ export function Table<T>({
         title={emptyTitle}
         description={emptyDescription}
         action={emptyAction}
+        className={embedded ? "rounded-none border-0 shadow-none" : ""}
       />
     );
   }
 
   return (
-    <div
-      className={`overflow-x-auto rounded border border-[#d5dbdb] bg-white ${className}`}
-    >
-      <table className="min-w-full border-collapse text-left text-sm">
+    <div className={wrapperClass}>
+      <table className="min-w-full border-collapse text-left text-[14px] leading-5">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-        <thead className="border-b border-[#d5dbdb] bg-[#fafafa] text-xs font-semibold tracking-wide text-[#545b64]">
+        <thead className="border-y border-[#e9ebed] bg-[#ffffff] text-[13px] font-bold text-[#414d5c]">
           <tr>
             {columns.map((column) => {
               const isSorted = sortBy === column.key;
@@ -95,27 +100,27 @@ export function Table<T>({
                   key={column.key}
                   scope="col"
                   aria-sort={ariaSort}
-                  className={`whitespace-nowrap px-4 py-3 ${alignClasses[align]} ${column.widthClassName ?? ""}`}
+                  className={`whitespace-nowrap border-r border-[#e9ebed] px-4 py-2.5 last:border-r-0 ${alignClasses[align]} ${column.widthClassName ?? ""}`}
                 >
                   {column.sortable && onSort ? (
                     <button
                       type="button"
                       onClick={() => onSort(column.key)}
-                      className="inline-flex items-center gap-1.5 font-semibold text-[#16191f] hover:text-[#0972d3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+                      className="inline-flex items-center gap-1.5 font-bold text-[#414d5c] hover:text-[#000716] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
                     >
                       <span>{column.header}</span>
                       {isSorted ? (
                         sortDirection === "asc" ? (
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ArrowUp className="h-3.5 w-3.5 text-[#0972d3]" aria-hidden="true" />
                         ) : (
                           <ArrowDown
-                            className="h-3.5 w-3.5"
+                            className="h-3.5 w-3.5 text-[#0972d3]"
                             aria-hidden="true"
                           />
                         )
                       ) : (
                         <ArrowUpDown
-                          className="h-3.5 w-3.5 text-[#879596]"
+                          className="h-3.5 w-3.5 text-[#7d8998]"
                           aria-hidden="true"
                         />
                       )}
@@ -128,7 +133,7 @@ export function Table<T>({
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#eaeded] text-[#16191f]">
+        <tbody className="divide-y divide-[#e9ebed] text-[#000716]">
           {data.map((row) => (
             <tr
               key={rowKey(row)}
@@ -139,7 +144,7 @@ export function Table<T>({
                 return (
                   <td
                     key={column.key}
-                    className={`px-4 py-3 align-middle ${alignClasses[align]}`}
+                    className={`px-4 py-2.5 align-middle ${alignClasses[align]}`}
                   >
                     {column.render(row)}
                   </td>

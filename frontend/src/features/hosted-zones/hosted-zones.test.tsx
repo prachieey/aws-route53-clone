@@ -332,6 +332,98 @@ describe("HostedZonesView", () => {
     expect(await screen.findByText("example.com")).toBeInTheDocument();
     expect(listSpy).toHaveBeenCalledTimes(2);
   });
+
+  it("supports bidirectional sorting, row selection with contextual Edit/Delete, rows-per-page, Refresh, and empty states", async () => {
+    const user = userEvent.setup();
+    const listSpy = vi
+      .spyOn(zonesApi, "listHostedZones")
+      .mockResolvedValue(makePage([zoneA, zoneB]));
+
+    renderWithProviders(<HostedZonesView />);
+    await screen.findByText("example.com");
+
+    // Contextual Edit / Delete toolbar buttons start disabled
+    const toolbarEditBtn = screen.getByRole("button", { name: "Edit" });
+    const toolbarDeleteBtn = screen.getByRole("button", { name: "Delete" });
+    expect(toolbarEditBtn).toBeDisabled();
+    expect(toolbarDeleteBtn).toBeDisabled();
+
+    // Select a row via radio button -> enables contextual toolbar Edit and Delete
+    const radioA = screen.getByRole("radio", { name: "Select example.com" });
+    await user.click(radioA);
+    expect(radioA).toBeChecked();
+    expect(toolbarEditBtn).toBeEnabled();
+    expect(toolbarDeleteBtn).toBeEnabled();
+
+    // Contextual Edit opens edit modal prefilled with selected zone
+    await user.click(toolbarEditBtn);
+    const editDialog = screen.getByRole("dialog", { name: "Edit hosted zone" });
+    expect(within(editDialog).getByLabelText(/Domain name/i)).toHaveValue(
+      "example.com"
+    );
+    await user.click(within(editDialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Contextual Delete opens delete confirmation dialog for selected zone
+    await user.click(toolbarDeleteBtn);
+    const deleteDialog = screen.getByRole("dialog", {
+      name: "Delete hosted zone",
+    });
+    expect(deleteDialog).toHaveTextContent("example.com");
+    expect(deleteDialog).toHaveTextContent("3 records");
+    await user.click(
+      within(deleteDialog).getByRole("button", { name: "Cancel" })
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Bidirectional sorting: asc then desc on Domain name
+    await user.click(screen.getByRole("button", { name: "Domain name" }));
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sort_by: "name", sort_order: "asc", page: 1 })
+      )
+    );
+    const domainSortAsc = await screen.findByRole("button", {
+      name: "Domain name",
+    });
+    expect(domainSortAsc.closest("th")).toHaveAttribute(
+      "aria-sort",
+      "ascending"
+    );
+
+    await user.click(domainSortAsc);
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sort_by: "name",
+          sort_order: "desc",
+          page: 1,
+        })
+      )
+    );
+    const domainSortDesc = await screen.findByRole("button", {
+      name: "Domain name",
+    });
+    expect(domainSortDesc.closest("th")).toHaveAttribute(
+      "aria-sort",
+      "descending"
+    );
+
+    // Rows per page selection triggers API with updated page_size
+    await user.selectOptions(screen.getByLabelText("Rows per page"), "50");
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page_size: 50, page: 1 })
+      )
+    );
+
+    // Refresh button triggers a fresh backend request and renders empty state when 0 zones returned
+    listSpy.mockResolvedValueOnce(makePage([], { total: 0, total_pages: 0 }));
+    await user.click(
+      screen.getByRole("button", { name: "Refresh hosted zones" })
+    );
+    expect(await screen.findByText("No hosted zones yet")).toBeInTheDocument();
+  });
 });
 
 describe("HostedZoneDetailView", () => {

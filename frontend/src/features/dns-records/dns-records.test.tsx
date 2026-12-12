@@ -423,4 +423,75 @@ describe("DnsRecordsSection", () => {
 
     expect(await screen.findByText("Records (1)")).toBeInTheDocument();
   });
+
+  it("supports row selection with contextual Edit/Delete, rows-per-page, Refresh, and copyable Hosted Zone ID", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(zonesApi, "getHostedZone").mockResolvedValue(sampleZone);
+    const listSpy = vi
+      .spyOn(recordsApi, "listDnsRecords")
+      .mockResolvedValue(makePage([aRecord, mxRecord]));
+
+    renderWithProviders(<HostedZoneDetailView zoneId="Z001" />);
+    expect(await screen.findByText("api.example.com")).toBeInTheDocument();
+
+    // Copy Hosted zone ID button is accessible
+    expect(
+      screen.getByRole("button", { name: "Copy hosted zone ID Z001" })
+    ).toBeInTheDocument();
+
+    // Contextual Edit record / Delete record buttons start disabled
+    const editToolbarBtn = screen.getByRole("button", { name: "Edit record" });
+    const deleteToolbarBtn = screen.getByRole("button", {
+      name: "Delete record",
+    });
+    expect(editToolbarBtn).toBeDisabled();
+    expect(deleteToolbarBtn).toBeDisabled();
+
+    // Select a record row via checkbox -> enables contextual buttons
+    const checkboxA = screen.getByRole("checkbox", {
+      name: "Select api.example.com A",
+    });
+    await user.click(checkboxA);
+    expect(checkboxA).toBeChecked();
+    expect(editToolbarBtn).toBeEnabled();
+    expect(deleteToolbarBtn).toBeEnabled();
+
+    // Contextual Edit record opens Edit DNS record modal for selected row
+    await user.click(editToolbarBtn);
+    const editDialog = screen.getByRole("dialog", { name: "Edit DNS record" });
+    expect(within(editDialog).getByLabelText(/Record name/i)).toHaveValue(
+      "api"
+    );
+    await user.click(within(editDialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Contextual Delete record opens Delete DNS record confirmation dialog
+    await user.click(deleteToolbarBtn);
+    const deleteDialog = screen.getByRole("dialog", {
+      name: "Delete DNS record",
+    });
+    expect(deleteDialog).toHaveTextContent("api.example.com");
+    await user.click(
+      within(deleteDialog).getByRole("button", { name: "Cancel" })
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Rows per page selection updates page_size
+    await user.selectOptions(screen.getByLabelText("Rows per page"), "50");
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        "Z001",
+        expect.objectContaining({ page_size: 50, page: 1 })
+      )
+    );
+
+    // Refresh DNS records triggers fresh fetch
+    const callsBeforeRefresh = listSpy.mock.calls.length;
+    await user.click(
+      screen.getByRole("button", { name: "Refresh DNS records" })
+    );
+    await waitFor(() =>
+      expect(listSpy.mock.calls.length).toBeGreaterThan(callsBeforeRefresh)
+    );
+  });
 });

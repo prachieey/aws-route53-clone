@@ -71,3 +71,67 @@ export async function apiRequest<T>(
 export function getHealth(): Promise<HealthResponse> {
   return apiRequest<HealthResponse>("/health", { method: "GET" });
 }
+
+function parseFilenameFromDisposition(
+  disposition: string | null,
+  fallback: string
+): string {
+  if (!disposition) {
+    return fallback;
+  }
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  return match?.[1]?.trim() || fallback;
+}
+
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string
+): Promise<string> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const response = await fetch(`${env.apiBaseUrl}${normalizedPath}`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    let payload: ApiErrorPayload = {
+      code: "HTTP_ERROR",
+      message: `Request failed with status ${response.status}`,
+    };
+    try {
+      const parsed = (await response.json()) as Partial<ApiErrorPayload>;
+      if (parsed.code && parsed.message) {
+        payload = {
+          code: parsed.code,
+          message: parsed.message,
+          details: parsed.details,
+        };
+      }
+    } catch {
+      // Fallback to default HTTP error payload when body is not JSON.
+    }
+    throw new ApiError(response.status, payload);
+  }
+
+  const filename = parseFilenameFromDisposition(
+    response.headers.get("content-disposition"),
+    fallbackFilename
+  );
+  const blob = await response.blob();
+
+  if (typeof window !== "undefined" && typeof document !== "undefined") {
+    const objectUrl = window.URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      window.URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  return filename;
+}

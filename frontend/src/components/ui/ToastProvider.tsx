@@ -46,22 +46,20 @@ const variantStyles: Record<
   { container: string; icon: ReactNode }
 > = {
   success: {
-    container: "border-[#037f0c] bg-[#f2f8f0] text-[#16191f]",
-    icon: <CheckCircle2 className="h-4 w-4 text-[#037f0c]" aria-hidden="true" />,
+    container: "bg-[#037f0c] text-white",
+    icon: <CheckCircle2 className="h-4 w-4 text-white" aria-hidden="true" />,
   },
   error: {
-    container: "border-[#d13212] bg-[#fdf3f1] text-[#16191f]",
-    icon: <AlertCircle className="h-4 w-4 text-[#d13212]" aria-hidden="true" />,
+    container: "bg-[#d91515] text-white",
+    icon: <AlertCircle className="h-4 w-4 text-white" aria-hidden="true" />,
   },
   warning: {
-    container: "border-[#b86e00] bg-[#fffaf0] text-[#16191f]",
-    icon: (
-      <AlertTriangle className="h-4 w-4 text-[#b86e00]" aria-hidden="true" />
-    ),
+    container: "bg-[#8d6605] text-white",
+    icon: <AlertTriangle className="h-4 w-4 text-white" aria-hidden="true" />,
   },
   info: {
-    container: "border-[#0972d3] bg-[#f2f8fd] text-[#16191f]",
-    icon: <Info className="h-4 w-4 text-[#0972d3]" aria-hidden="true" />,
+    container: "bg-[#0972d3] text-white",
+    icon: <Info className="h-4 w-4 text-white" aria-hidden="true" />,
   },
 };
 
@@ -120,10 +118,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
+      {/* Cloudscape Flashbar notification region (positioned below modals and away from top-right page actions) */}
       <div
         aria-live="polite"
         aria-label="Notifications"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed right-4 bottom-4 z-40 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
       >
         {toasts.map((toast) => {
           const style = variantStyles[toast.variant];
@@ -131,13 +130,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               role={toast.variant === "error" ? "alert" : "status"}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded border-l-4 border border-[#d5dbdb] p-3.5 shadow-md ${style.container}`}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-[3px] px-4 py-2.5 shadow-md ${style.container}`}
             >
               <div className="mt-0.5 shrink-0">{style.icon}</div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{toast.title}</p>
+                <p className="text-[14px] leading-5 font-bold">{toast.title}</p>
                 {toast.description ? (
-                  <p className="mt-0.5 text-xs text-[#545b64]">
+                  <p className="mt-0.5 text-[13px] leading-4 text-white/95">
                     {toast.description}
                   </p>
                 ) : null}
@@ -146,9 +145,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismissToast(toast.id)}
                 aria-label="Dismiss notification"
-                className="rounded p-0.5 text-[#545b64] hover:bg-black/5 hover:text-[#16191f]"
+                className="rounded-[6px] p-1 text-white/85 hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           );

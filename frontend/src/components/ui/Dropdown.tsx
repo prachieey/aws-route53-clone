@@ -27,6 +27,7 @@ export interface DropdownProps {
   header?: ReactNode;
   items: readonly DropdownItem[];
   align?: "left" | "right";
+  disabled?: boolean;
 }
 
 function getEnabledMenuItems(menu: HTMLElement | null): HTMLButtonElement[] {
@@ -53,6 +54,7 @@ export function Dropdown({
   header,
   items,
   align = "right",
+  disabled = false,
 }: DropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -224,16 +226,20 @@ export function Dropdown({
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={menuId}
         aria-label={triggerAriaLabel}
         onClick={() => {
+          if (disabled) {
+            return;
+          }
           pendingFocusRef.current = null;
           setIsOpen((prev) => !prev);
         }}
         onKeyDown={handleTriggerKeyDown}
-        className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3] ${triggerClassName}`}
+        className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3] disabled:cursor-not-allowed disabled:opacity-55 ${triggerClassName}`}
       >
         <span>{triggerLabel}</span>
         <ChevronDown
@@ -249,7 +255,7 @@ export function Dropdown({
           role="menu"
           tabIndex={-1}
           onKeyDown={handleMenuKeyDown}
-          className={`absolute z-40 mt-1.5 min-w-52 rounded border border-[#d5dbdb] bg-white py-1 shadow-lg focus:outline-none ${
+          className={`absolute z-40 mt-1.5 min-w-56 rounded-[8px] border border-[#d5dbdb] bg-white py-1 shadow-[0_4px_20px_1px_rgba(0,7,22,0.16)] focus:outline-none ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >

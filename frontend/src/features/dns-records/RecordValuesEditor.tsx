@@ -133,7 +133,7 @@ export function RecordValuesEditor({
           return (
             <div
               key={index}
-              className="rounded border border-[#eaeded] bg-[#fafafa] p-3"
+              className="rounded-[3px] border border-[#eaeded] bg-[#fafafa] p-3"
             >
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">

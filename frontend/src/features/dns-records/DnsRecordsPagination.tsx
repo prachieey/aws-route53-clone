@@ -34,21 +34,21 @@ export function DnsRecordsPagination({
 
   return (
     <nav
-      aria-label="Records pagination"
-      className="flex flex-col gap-3 rounded border border-[#d5dbdb] bg-white px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+      aria-label="DNS records pagination"
+      className="flex flex-col gap-2.5 border-t border-[#eaeded] bg-[#fafafa] px-4 py-2.5 text-[12px] sm:flex-row sm:items-center sm:justify-between"
     >
-      <p className="text-xs text-[#545b64]">
-        Showing <span className="font-semibold text-[#16191f]">{startItem}</span>
-        –<span className="font-semibold text-[#16191f]">{endItem}</span> of{" "}
-        <span className="font-semibold text-[#16191f]">{total}</span> DNS{" "}
+      <p className="text-[#545b64]">
+        Showing <span className="font-bold text-[#16191f]">{startItem}</span>
+        &ndash;<span className="font-bold text-[#16191f]">{endItem}</span> of{" "}
+        <span className="font-bold text-[#16191f]">{total}</span>{" "}
         {total === 1 ? "record" : "records"}
       </p>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
           <label
             htmlFor="dns-records-page-size"
-            className="text-xs text-[#545b64]"
+            className="text-[12px] text-[#545b64]"
           >
             Rows per page
           </label>
@@ -57,7 +57,7 @@ export function DnsRecordsPagination({
             value={pageSize}
             disabled={isLoading}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="rounded border border-[#879596] bg-white px-2 py-1 text-xs text-[#16191f] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25 disabled:opacity-60"
+            className="h-[26px] rounded-[3px] border border-[#879596] bg-white px-2 text-[12px] text-[#16191f] focus:border-[#0972d3] focus:outline-none focus:ring-1 focus:ring-[#0972d3] disabled:opacity-60"
           >
             {PAGE_SIZE_OPTIONS.map((size) => (
               <option key={size} value={size}>
@@ -67,10 +67,10 @@ export function DnsRecordsPagination({
           </select>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
             disabled={isLoading || page <= 1}
@@ -79,15 +79,15 @@ export function DnsRecordsPagination({
           >
             Previous
           </Button>
-          <span className="whitespace-nowrap text-xs text-[#545b64]">
-            Page <span className="font-semibold text-[#16191f]">{page}</span> of{" "}
-            <span className="font-semibold text-[#16191f]">
+          <span className="whitespace-nowrap px-1 text-[12px] text-[#545b64]">
+            Page <span className="font-bold text-[#16191f]">{page}</span> of{" "}
+            <span className="font-bold text-[#16191f]">
               {effectiveTotalPages}
             </span>
           </span>
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
             rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
             disabled={isLoading || page >= effectiveTotalPages}

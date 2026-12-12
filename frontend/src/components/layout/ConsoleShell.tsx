@@ -1,7 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { Info, Keyboard, X } from "lucide-react";
 import { RequireAuth } from "@/features/auth";
+import {
+  KeyboardShortcutsModal,
+  useGlobalShortcuts,
+} from "@/features/shortcuts";
 import { ConsoleHeader } from "./ConsoleHeader";
 import { ConsoleSidebar } from "./ConsoleSidebar";
 
@@ -12,18 +17,33 @@ export interface ConsoleShellProps {
 export function ConsoleShell({ children }: ConsoleShellProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+
+  const toggleShortcutsModal = useCallback(() => {
+    setIsShortcutsOpen((prev) => !prev);
+  }, []);
+
+  useGlobalShortcuts({
+    isShortcutsModalOpen: isShortcutsOpen,
+    onToggleShortcutsModal: toggleShortcutsModal,
+  });
 
   return (
     <RequireAuth>
-      <div className="flex min-h-screen flex-col bg-[#f2f3f3]">
+      <div className="flex min-h-screen flex-col bg-white">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-1.5 focus:text-sm focus:font-semibold focus:text-[#0972d3] focus:shadow"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-[8px] focus:bg-white focus:px-3 focus:py-1.5 focus:text-sm focus:font-bold focus:text-[#0972d3] focus:shadow"
         >
           Skip to main content
         </a>
 
-        <ConsoleHeader onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
+        <ConsoleHeader
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+          onToggleHelpPanel={() => setIsHelpOpen((prev) => !prev)}
+          onOpenShortcuts={() => setIsShortcutsOpen(true)}
+        />
 
         <div className="flex flex-1">
           <ConsoleSidebar
@@ -33,13 +53,126 @@ export function ConsoleShell({ children }: ConsoleShellProps) {
             onCloseMobile={() => setIsMobileMenuOpen(false)}
           />
 
-          <main
-            id="main-content"
-            className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8"
+          <div className="flex min-w-0 flex-1 flex-col bg-[#f2f3f3]">
+            <main
+              id="main-content"
+              className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-7"
+            >
+              <div className="mx-auto w-full max-w-[1440px]">{children}</div>
+            </main>
+
+            {/* AWS Console Bottom Utility Bar */}
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e9ebed] bg-[#f9fafb] px-5 py-2 text-[12px] text-[#5f6b7a] sm:px-8">
+              <div className="flex items-center gap-4">
+                <span>Amazon Route 53 Console</span>
+                <span className="text-[#d5dbdb]">|</span>
+                <span>Local SQLite Control Plane</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setIsShortcutsOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+                >
+                  <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Shortcuts (?)</span>
+                </button>
+                <span className="text-[#d5dbdb]">|</span>
+                <span>Region: Global</span>
+                <span className="text-[#d5dbdb]">|</span>
+                <span>API v1</span>
+              </div>
+            </footer>
+          </div>
+
+          {/* Cloudscape Right Tools / Info Drawer */}
+          <aside
+            aria-label="Help panel"
+            className={`hidden shrink-0 flex-col border-l border-[#d5dbdb] bg-white transition-[width] duration-150 xl:flex ${
+              isHelpOpen ? "w-72" : "w-10"
+            }`}
           >
-            <div className="mx-auto max-w-7xl">{children}</div>
-          </main>
+            {isHelpOpen ? (
+              <div className="flex h-full flex-col">
+                <div className="flex items-center justify-between border-b border-[#e9ebed] px-5 py-3.5">
+                  <span className="text-[16px] font-bold text-[#000716]">
+                    Route 53 Info
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsHelpOpen(false)}
+                    aria-label="Close help panel"
+                    className="rounded-[6px] p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#000716]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[13px] leading-5 text-[#414d5c]">
+                  <div>
+                    <h3 className="font-bold text-[#000716]">Hosted zones</h3>
+                    <p className="mt-1">
+                      A hosted zone is a container for records that define how
+                      you want to route traffic for a domain and its subdomains.
+                    </p>
+                  </div>
+                  <div className="border-t border-[#e9ebed] pt-3">
+                    <h3 className="font-bold text-[#000716]">
+                      Supported DNS record types
+                    </h3>
+                    <p className="mt-1">
+                      Manage all 9 standard record types: A, AAAA, CNAME, TXT,
+                      MX, NS, PTR, SRV, and CAA with full RFC-aligned
+                      validation.
+                    </p>
+                  </div>
+                  <div className="border-t border-[#e9ebed] pt-3">
+                    <h3 className="font-bold text-[#000716]">CNAME rules</h3>
+                    <p className="mt-1">
+                      CNAME records cannot be created at the zone apex and
+                      cannot coexist with other record types at the same name.
+                    </p>
+                  </div>
+                  <div className="border-t border-[#e9ebed] pt-3">
+                    <h3 className="font-bold text-[#000716]">
+                      Keyboard shortcuts
+                    </h3>
+                    <p className="mt-1">
+                      Press{" "}
+                      <kbd className="rounded border border-[#d5dbdb] bg-[#fafafa] px-1 py-0.5 font-mono text-[11px] font-bold text-[#16191f]">
+                        ?
+                      </kbd>{" "}
+                      at any time to view navigation and action shortcuts.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsShortcutsOpen(true)}
+                      className="mt-2 text-[12px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline"
+                    >
+                      Open shortcuts guide
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center py-3">
+                <button
+                  type="button"
+                  onClick={() => setIsHelpOpen(true)}
+                  aria-label="Open help panel"
+                  title="Info"
+                  className="rounded-[6px] p-1.5 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#000716]"
+                >
+                  <Info className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </aside>
         </div>
+
+        <KeyboardShortcutsModal
+          isOpen={isShortcutsOpen}
+          onClose={() => setIsShortcutsOpen(false)}
+        />
       </div>
     </RequireAuth>
   );

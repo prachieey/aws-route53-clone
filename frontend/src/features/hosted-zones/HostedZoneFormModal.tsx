@@ -220,7 +220,7 @@ export function HostedZoneFormModal({
         {formError ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded border border-[#d13212] bg-[#fdf3f1] p-3 text-xs text-[#16191f]"
+            className="flex items-start gap-2 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] text-[#16191f]"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#d13212]"
@@ -277,10 +277,10 @@ export function HostedZoneFormModal({
           }}
         />
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           <label
             htmlFor={commentId}
-            className="text-sm font-semibold text-[#16191f]"
+            className="text-[13px] leading-5 font-bold text-[#16191f]"
           >
             Description / Comment
           </label>
@@ -303,24 +303,24 @@ export function HostedZoneFormModal({
               }
             }}
             className={[
-              "block w-full rounded border bg-white px-3 py-2 text-sm text-[#16191f]",
-              "placeholder:text-[#687078] transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0",
+              "block w-full rounded-[3px] border bg-white px-2.5 py-1.5 text-[13px] text-[#16191f]",
+              "placeholder:text-[#687078] transition-colors focus:outline-none focus:ring-1 focus:ring-offset-0",
               fieldErrors.comment
-                ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]/25"
-                : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]/25",
-              "disabled:cursor-not-allowed disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
+                ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]"
+                : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]",
+              "disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
             ].join(" ")}
           />
           {fieldErrors.comment ? (
             <p
               id={commentErrorId}
               role="alert"
-              className="text-xs font-medium text-[#d13212]"
+              className="text-[12px] font-medium text-[#d13212]"
             >
               {fieldErrors.comment}
             </p>
           ) : (
-            <p id={commentHintId} className="text-xs text-[#545b64]">
+            <p id={commentHintId} className="text-[12px] text-[#545b64]">
               {comment.length}/{MAX_COMMENT_LENGTH} characters
             </p>
           )}

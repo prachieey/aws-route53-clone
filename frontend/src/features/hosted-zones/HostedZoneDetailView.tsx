@@ -3,19 +3,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Download,
+  FileCode2,
+  FileJson,
+  RefreshCw,
+} from "lucide-react";
 import { ApiError } from "@/lib/api-client";
 import { PageHeader } from "@/components/layout";
 import {
-  Badge,
   Button,
   ConfirmDialog,
+  Dropdown,
   ErrorState,
   LoadingState,
   useToast,
 } from "@/components/ui";
 import { useAuth } from "@/features/auth";
-import { DnsRecordsSection } from "@/features/dns-records";
+import {
+  DnsRecordsSection,
+  exportHostedZone,
+  type ExportFormat,
+} from "@/features/dns-records";
 import { deleteHostedZone, getHostedZone } from "./hosted-zones-api";
 import { HostedZoneFormModal } from "./HostedZoneFormModal";
 import {
@@ -39,10 +52,12 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isNotFound, setIsNotFound] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState(true);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   const requestSeqRef = useRef(0);
   const isMountedRef = useRef(true);
@@ -142,6 +157,47 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
     [toast]
   );
 
+  const handleCopyZoneId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast.info("Copied hosted zone ID", id);
+    } catch {
+      toast.info("Hosted zone ID", id);
+    }
+  };
+
+  const handleExportZone = async (format: ExportFormat) => {
+    if (!activeZone || isExporting) {
+      return;
+    }
+    setIsExporting(true);
+    try {
+      const filename = await exportHostedZone(
+        activeZone.id,
+        activeZone.name,
+        format
+      );
+      toast.success(
+        "Hosted zone exported",
+        `Downloaded ${filename} (${format.toUpperCase()}).`
+      );
+    } catch (error: unknown) {
+      if (error instanceof ApiError) {
+        if (error.status === 401) {
+          void refreshSession();
+          return;
+        }
+        toast.error("Export failed", error.message);
+      } else {
+        toast.error("Export failed", "Unable to export this hosted zone.");
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsExporting(false);
+      }
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!activeZone) {
       return;
@@ -190,7 +246,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
 
   if (isLoading || !isCurrentRouteLoaded) {
     return (
-      <div className="rounded border border-[#d5dbdb] bg-white">
+      <div className="awsui-container py-6">
         <LoadingState message="Loading hosted zone details..." />
       </div>
     );
@@ -213,7 +269,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
         />
         <Link
           href="/hosted-zones"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0972d3] hover:underline"
+          className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to Hosted Zones</span>
@@ -240,7 +296,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
         />
         <Link
           href="/hosted-zones"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0972d3] hover:underline"
+          className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to Hosted Zones</span>
@@ -250,7 +306,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         breadcrumbs={[
           { label: "Route 53", href: "/" },
@@ -258,30 +314,58 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
           { label: activeZone.name },
         ]}
         title={activeZone.name}
-        description="Hosted zone metadata and DNS record summary."
         actions={
           <>
             <Button
               type="button"
               variant="secondary"
-              leftIcon={<RefreshCw className="h-4 w-4" />}
+              size="md"
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
               aria-label="Refresh hosted zone"
               onClick={() => void loadZone()}
             >
               Refresh
             </Button>
+            <Dropdown
+              triggerAriaLabel="Export hosted zone"
+              triggerClassName="h-[32px] rounded-[3px] border border-[#545b64] bg-white px-3.5 text-[13px] font-bold text-[#16191f] hover:bg-[#fafafa] hover:border-[#16191f]"
+              triggerLabel={
+                <span className="inline-flex items-center gap-1.5">
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isExporting ? "Exporting..." : "Export"}</span>
+                </span>
+              }
+              items={[
+                {
+                  id: "export-json",
+                  label: "Export as JSON (.json)",
+                  icon: <FileJson className="h-3.5 w-3.5" />,
+                  onSelect: () => {
+                    void handleExportZone("json");
+                  },
+                },
+                {
+                  id: "export-bind",
+                  label: "Export as BIND (.zone)",
+                  icon: <FileCode2 className="h-3.5 w-3.5" />,
+                  onSelect: () => {
+                    void handleExportZone("bind");
+                  },
+                },
+              ]}
+            />
             <Button
               type="button"
               variant="secondary"
-              leftIcon={<Pencil className="h-4 w-4" />}
+              size="md"
               onClick={() => setIsEditOpen(true)}
             >
               Edit zone
             </Button>
             <Button
               type="button"
-              variant="danger"
-              leftIcon={<Trash2 className="h-4 w-4" />}
+              variant="secondary"
+              size="md"
               onClick={() => setIsDeleteOpen(true)}
             >
               Delete zone
@@ -290,70 +374,105 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
         }
       />
 
-      {/* Zone Summary Card */}
+      {/* Expandable AWS "Hosted zone details" Container */}
       <section
         aria-label="Hosted zone details"
-        className="rounded border border-[#d5dbdb] bg-white"
+        className="awsui-container overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-[#eaeded] px-5 py-3.5">
-          <h2 className="text-base font-semibold text-[#16191f]">
-            Hosted zone details
-          </h2>
-          <Badge variant={activeZone.zone_type === "public" ? "info" : "neutral"}>
-            {formatZoneTypeLabel(activeZone.zone_type)}
-          </Badge>
+        <div className="flex items-center justify-between border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setIsDetailsExpanded((prev) => !prev)}
+            aria-expanded={isDetailsExpanded}
+            className="inline-flex items-center gap-2 text-left text-[16px] leading-5 font-bold text-[#16191f] hover:text-[#0972d3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          >
+            {isDetailsExpanded ? (
+              <ChevronDown
+                className="h-4 w-4 text-[#545b64]"
+                aria-hidden="true"
+              />
+            ) : (
+              <ChevronRight
+                className="h-4 w-4 text-[#545b64]"
+                aria-hidden="true"
+              />
+            )}
+            <span>Hosted zone details</span>
+          </button>
+          <span className="text-[12px] font-semibold text-[#545b64]">
+            {formatZoneTypeLabel(activeZone.zone_type)} hosted zone
+          </span>
         </div>
 
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <dt className="text-xs font-medium text-[#545b64]">
-              Hosted zone name
-            </dt>
-            <dd className="mt-1 text-sm font-semibold text-[#16191f]">
-              {activeZone.name}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-[#545b64]">
-              Hosted zone ID
-            </dt>
-            <dd className="mt-1 font-mono text-sm text-[#16191f]">
-              {activeZone.id}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-[#545b64]">Type</dt>
-            <dd className="mt-1 text-sm text-[#16191f]">
-              {formatZoneTypeLabel(activeZone.zone_type)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-[#545b64]">Record count</dt>
-            <dd className="mt-1 text-sm font-semibold tabular-nums text-[#16191f]">
-              {activeZone.record_count}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-[#545b64]">Created</dt>
-            <dd className="mt-1 text-sm text-[#16191f]">
-              {formatTimestamp(activeZone.created_at)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium text-[#545b64]">Last updated</dt>
-            <dd className="mt-1 text-sm text-[#16191f]">
-              {formatTimestamp(activeZone.updated_at)}
-            </dd>
-          </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <dt className="text-xs font-medium text-[#545b64]">Description</dt>
-            <dd className="mt-1 text-sm text-[#16191f]">
-              {activeZone.comment || (
-                <span className="text-[#879596]">No description provided.</span>
-              )}
-            </dd>
-          </div>
-        </dl>
+        {isDetailsExpanded ? (
+          <dl className="grid grid-cols-1 gap-y-3.5 px-4 py-3.5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-4">
+            <div className="lg:border-r lg:border-[#eaeded] lg:pr-5">
+              <dt className="text-[12px] font-semibold text-[#545b64]">
+                Hosted zone name
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-bold text-[#16191f]">
+                {activeZone.name}
+              </dd>
+            </div>
+            <div className="lg:border-r lg:border-[#eaeded] lg:px-5">
+              <dt className="text-[12px] font-semibold text-[#545b64]">
+                Hosted zone ID
+              </dt>
+              <dd className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[13px] text-[#16191f]">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyZoneId(activeZone.id)}
+                  aria-label={`Copy hosted zone ID ${activeZone.id}`}
+                  title="Copy hosted zone ID"
+                  className="rounded-[2px] p-0.5 text-[#545b64] hover:bg-[#eaeded] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0972d3]"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <span>{activeZone.id}</span>
+              </dd>
+            </div>
+            <div className="lg:pl-5">
+              <dt className="text-[12px] font-semibold text-[#545b64]">Type</dt>
+              <dd className="mt-0.5 text-[13px] text-[#16191f]">
+                {formatZoneTypeLabel(activeZone.zone_type)}
+              </dd>
+            </div>
+            <div className="lg:border-r lg:border-[#eaeded] lg:pr-5">
+              <dt className="text-[12px] font-semibold text-[#545b64]">
+                Record count
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-bold tabular-nums text-[#16191f]">
+                {activeZone.record_count}
+              </dd>
+            </div>
+            <div className="lg:border-r lg:border-[#eaeded] lg:px-5">
+              <dt className="text-[12px] font-semibold text-[#545b64]">
+                Created
+              </dt>
+              <dd className="mt-0.5 text-[13px] text-[#16191f]">
+                {formatTimestamp(activeZone.created_at)}
+              </dd>
+            </div>
+            <div className="lg:pl-5">
+              <dt className="text-[12px] font-semibold text-[#545b64]">
+                Last updated
+              </dt>
+              <dd className="mt-0.5 text-[13px] text-[#16191f]">
+                {formatTimestamp(activeZone.updated_at)}
+              </dd>
+            </div>
+            <div className="border-t border-[#eaeded] pt-3 sm:col-span-2 lg:col-span-3">
+              <dt className="text-[12px] font-semibold text-[#545b64]">
+                Description
+              </dt>
+              <dd className="mt-0.5 text-[13px] text-[#16191f]">
+                {activeZone.comment || (
+                  <span className="text-[#687078]">No description provided.</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
       </section>
 
       {/* DNS Records Section */}
@@ -366,7 +485,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
       <div>
         <Link
           href="/hosted-zones"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0972d3] hover:underline"
+          className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Back to Hosted Zones</span>
@@ -396,14 +515,14 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
         variant="danger"
         isLoading={isDeleting}
         message={
-          <div className="space-y-2">
+          <div className="space-y-3">
             <p>
               Are you sure you want to permanently delete{" "}
-              <span className="font-semibold">{activeZone.name}</span> (
-              <span className="font-mono text-xs">{activeZone.id}</span>)?
+              <span className="font-bold">{activeZone.name}</span> (
+              <span className="font-mono text-[12px]">{activeZone.id}</span>)?
             </p>
-            <p className="rounded border border-[#d13212]/40 bg-[#fdf3f1] p-2.5 text-xs text-[#99220a]">
-              Warning: All associated DNS records (
+            <p className="rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] text-[#16191f]">
+              <strong>Warning:</strong> All associated DNS records (
               {formatRecordCountLabel(activeZone.record_count)}) in this hosted
               zone will also be permanently deleted. This action cannot be
               undone.

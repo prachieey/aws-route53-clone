@@ -1,18 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api-client";
 import { ToastProvider } from "@/components/ui";
 import { AuthProvider, type AuthUser } from "@/features/auth";
 import * as authApi from "@/features/auth/auth-api";
+import * as hostedZonesApi from "@/features/hosted-zones/hosted-zones-api";
 import { ConsoleShell, CONSOLE_NAV_ITEMS } from "./index";
 
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 let mockPathname = "/hosted-zones";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     replace: mockReplace,
-    push: vi.fn(),
+    push: mockPush,
   }),
   usePathname: () => mockPathname,
 }));
@@ -203,5 +206,243 @@ describe("ConsoleShell & Navigation", () => {
       screen.queryByRole("dialog", { name: "Mobile navigation" })
     ).not.toBeInTheDocument();
     expect(openMenuBtn).toHaveFocus();
+  });
+
+  it("searches real hosted zones from the global console search bar", async () => {
+    const user = userEvent.setup();
+    mockPush.mockReset();
+    const listSpy = vi
+      .spyOn(hostedZonesApi, "listHostedZones")
+      .mockResolvedValue({
+        items: [
+          {
+            id: "Z999888777666555",
+            owner_id: "user-1",
+            name: "search-target.example.com",
+            comment: "Target zone",
+            zone_type: "public",
+            record_count: 4,
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 5,
+        total_pages: 1,
+      });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+    const searchInput = screen.getByLabelText("Global console search");
+    await user.type(searchInput, "search-target");
+
+    const zoneResult = await screen.findByRole("button", {
+      name: /search-target\.example\.com/i,
+    });
+    expect(listSpy).toHaveBeenCalledWith({
+      search: "search-target",
+      page_size: 5,
+    });
+
+    await user.click(zoneResult);
+    expect(mockPush).toHaveBeenCalledWith("/hosted-zones/Z999888777666555");
+  });
+
+  it("shows error state with Retry on network failure and recovers on retry", async () => {
+    const user = userEvent.setup();
+    const listSpy = vi
+      .spyOn(hostedZonesApi, "listHostedZones")
+      .mockRejectedValueOnce(new Error("Network down"))
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: "Z111222333444555",
+            owner_id: "user-1",
+            name: "recovered.example.com",
+            comment: "",
+            zone_type: "public",
+            record_count: 2,
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 5,
+        total_pages: 1,
+      });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+    const searchInput = screen.getByLabelText("Global console search");
+    await user.type(searchInput, "recovered");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Unable to search hosted zones. Please try again."
+    );
+    expect(
+      screen.queryByText("No matching hosted zones.")
+    ).not.toBeInTheDocument();
+
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByRole("button", { name: /recovered\.example\.com/i })
+    ).toBeInTheDocument();
+    expect(listSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("handles 401 session expiry during global search without showing empty state", async () => {
+    const user = userEvent.setup();
+    const getMeSpy = vi
+      .spyOn(authApi, "getCurrentUser")
+      .mockResolvedValueOnce(sampleUser)
+      .mockRejectedValueOnce(
+        new ApiError(401, { code: "UNAUTHORIZED", message: "Session expired" })
+      );
+    vi.spyOn(hostedZonesApi, "listHostedZones").mockRejectedValueOnce(
+      new ApiError(401, { code: "UNAUTHORIZED", message: "Session expired" })
+    );
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+    await user.type(screen.getByLabelText("Global console search"), "expired");
+
+    await waitFor(() => {
+      expect(getMeSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(
+      screen.queryByText("No matching hosted zones.")
+    ).not.toBeInTheDocument();
+  });
+
+  it("ignores a stale failed search response after a newer successful response", async () => {
+    const user = userEvent.setup();
+    let rejectFirst!: (err: unknown) => void;
+    const firstPromise = new Promise<never>((_, reject) => {
+      rejectFirst = reject;
+    });
+
+    vi.spyOn(hostedZonesApi, "listHostedZones")
+      .mockReturnValueOnce(firstPromise)
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: "Z777666555444333",
+            owner_id: "user-1",
+            name: "newer.example.com",
+            comment: "",
+            zone_type: "public",
+            record_count: 1,
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 5,
+        total_pages: 1,
+      });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+    const searchInput = screen.getByLabelText("Global console search");
+
+    // First query triggers firstPromise after debounce
+    fireEvent.focus(searchInput);
+    fireEvent.change(searchInput, { target: { value: "old" } });
+    await waitFor(() => {
+      expect(hostedZonesApi.listHostedZones).toHaveBeenCalledTimes(1);
+    });
+
+    // Second query triggers newer successful result
+    fireEvent.change(searchInput, { target: { value: "newer" } });
+    expect(
+      await screen.findByRole("button", { name: /newer\.example\.com/i })
+    ).toBeInTheDocument();
+
+    // Now reject the older request -> must NOT overwrite the newer successful result
+    await act(async () => {
+      rejectFirst(new Error("Stale network error"));
+      await Promise.resolve();
+    });
+
+    expect(
+      screen.getByRole("button", { name: /newer\.example\.com/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Account menu should not display hard-coded fake account ID
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.queryByText(/1234-5678-9012/)).not.toBeInTheDocument();
+  });
+
+  it("shows empty state only after a successful empty hosted zone search", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(hostedZonesApi, "listHostedZones").mockResolvedValueOnce({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 5,
+      total_pages: 0,
+    });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+    await user.type(
+      screen.getByLabelText("Global console search"),
+      "nonexistent-zone"
+    );
+
+    expect(
+      await screen.findByText("No matching hosted zones.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

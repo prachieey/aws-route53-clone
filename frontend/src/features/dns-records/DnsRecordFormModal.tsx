@@ -277,7 +277,7 @@ export function DnsRecordFormModal({
         {formError ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded border border-[#d13212] bg-[#fdf3f1] p-3 text-xs text-[#16191f]"
+            className="flex items-start gap-2 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] text-[#16191f]"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#d13212]"
@@ -377,10 +377,10 @@ export function DnsRecordFormModal({
           }
         />
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           <label
             htmlFor={commentId}
-            className="text-sm font-semibold text-[#16191f]"
+            className="text-[13px] leading-5 font-bold text-[#16191f]"
           >
             Comment
           </label>
@@ -398,10 +398,10 @@ export function DnsRecordFormModal({
                 setFieldErrors((prev) => ({ ...prev, comment: undefined }));
               }
             }}
-            className="block w-full rounded border border-[#879596] bg-white px-3 py-2 text-sm text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25 disabled:cursor-not-allowed disabled:bg-[#f2f3f3] disabled:text-[#545b64]"
+            className="block w-full rounded-[3px] border border-[#879596] bg-white px-2.5 py-1.5 text-[13px] text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-1 focus:ring-[#0972d3] disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]"
           />
           {fieldErrors.comment ? (
-            <p role="alert" className="text-xs font-medium text-[#d13212]">
+            <p role="alert" className="text-[12px] font-medium text-[#d13212]">
               {fieldErrors.comment}
             </p>
           ) : null}

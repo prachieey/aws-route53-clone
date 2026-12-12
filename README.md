@@ -11,7 +11,19 @@ An AWS Route 53-inspired DNS management console and control-plane API built with
 The repository is organized into two independent workspaces communicating over a versioned REST API (`/api/v1`):
 
 - **`frontend/`**: Next.js (App Router) + strict TypeScript + Tailwind CSS + Vitest/React Testing Library.
-- **`backend/`**: Python FastAPI + SQLAlchemy 2.0 + Pydantic v2 + SQLite (`WAL` mode, `PRAGMA foreign_keys = ON`) + Pytest + Ruff.
+- **Backend (`backend/`)**: Python FastAPI + SQLAlchemy 2.0 + Pydantic v2 + SQLite (`WAL` mode, `PRAGMA foreign_keys = ON`) + Pytest + Ruff.
+
+### Implemented Features
+- **Authentication & Sessions:** Mock AWS account/IAM sign-in with PBKDF2-HMAC-SHA256 salted password hashing, `HttpOnly` / `SameSite=Lax` SQLite-backed session cookies, automatic reload persistence, and server-side session revocation on logout.
+- **Hosted Zones:** Persistent CRUD, public & private zone types, server-side search, type filtering, sorting, pagination, copyable Route 53-style Zone IDs (`Z...`), and cascade deletion with explicit confirmation.
+- **DNS Resource Record Sets:** Complete persistent CRUD, search, type filtering, sorting, pagination, and strict RFC-aligned validation across all 9 required record types (`A`, `AAAA`, `CNAME`, `TXT`, `MX`, `NS`, `PTR`, `SRV`, `CAA`).
+- **AWS Route 53 Console UI:** High-fidelity AWS Cloudscape-inspired layout including global top nav, collapsible left sidebar, right-hand Help/Info drawer, breadcrumbs, and visually consistent mock console sections (`Dashboard`, `Health Checks`, `Traffic Policies`, `Resolver`, `Profiles`).
+- **Bonus Features (All 5 Implemented):**
+  1. **BIND Zone File Import:** Upload (`.zone`/`.txt`/`.db`), drag-and-drop, or paste BIND zone files (`$ORIGIN`, `$TTL`, comments, multi-line records, inherited owners), preview parsed records with conflict & validation diagnostics (`dry_run`), and safely import valid records into the selected Hosted Zone.
+  2. **Export Hosted Zones:** Download any Hosted Zone (or selected DNS records) in **JSON** (`.json`) or standard **BIND** zone-file (`.zone`) format.
+  3. **Dark Mode:** Complete AWS Cloudscape Light & Dark themes with anti-FOUC initialization, `localStorage` persistence, and system preference fallback across all pages, tables, forms, modals, and the login screen.
+  4. **Keyboard Shortcuts:** Global shortcuts with automatic input/modal guards (`g d`/`g h`/`g c`/`g t`/`g r`/`g p` navigation chords, `/` table search, `Alt+S` global search, `c` create, `r` refresh, `i` BIND import, `Shift+D` theme toggle, `?` shortcuts help modal).
+  5. **Bulk Operations:** Multi-select DNS record checkboxes (with page-level select-all and indeterminate state), transactional bulk delete with confirmation modal, bulk export of selected records (JSON/BIND), and bulk BIND import.
 
 ### Key Architectural Decisions
 1. **Per-Owner Hosted Zone Uniqueness:** Hosted Zones enforce a composite unique constraint on `(owner_id, normalized_name)`, allowing different users to manage the same domain name independently.
@@ -158,6 +170,19 @@ npm run build
 
 ---
 
+## SQLite Database Schema
+
+The persistent SQLite database (`backend/data/route53.db`) enforces `PRAGMA foreign_keys = ON`, `WAL` journal mode, `CHECK` constraints, and CNAME integrity triggers across four tables:
+
+| Table | Primary Key | Key Columns & Constraints |
+| :--- | :--- | :--- |
+| `users` | `id` (`VARCHAR(36)` UUID) | `email` (`UNIQUE`), `full_name`, `password_hash` (PBKDF2-HMAC-SHA256), `is_active`, `created_at`, `updated_at` |
+| `sessions` | `id` (`VARCHAR(36)` UUID) | `user_id` (`FK -> users.id ON DELETE CASCADE`), `token_hash` (`UNIQUE` SHA-256), `expires_at`, `created_at` |
+| `hosted_zones` | `id` (`VARCHAR(32)` `Z...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `normalized_name`, `zone_type` (`public` \| `private`), `comment`, `created_at`, `updated_at`. Enforces `UNIQUE (owner_id, normalized_name)` and `is_valid_hosted_zone_fqdn(normalized_name) = 1`. |
+| `dns_records` | `id` (`VARCHAR(36)` UUID) | `hosted_zone_id` (`FK -> hosted_zones.id ON DELETE CASCADE`), `name`, `normalized_name`, `record_type` (9 types), `ttl` (`0..2147483647`), `values_json`, `routing_policy` (`simple`), `comment`, `created_at`, `updated_at`. Enforces `UNIQUE (hosted_zone_id, normalized_name, record_type)`, FQDN/JSON `CHECK` constraints, and `BEFORE INSERT`/`BEFORE UPDATE` CNAME apex & coexistence triggers. |
+
+---
+
 ## REST API Reference (`/api/v1`)
 
 All Hosted Zone and DNS Record endpoints require an authenticated `HttpOnly` session cookie (`401 UNAUTHORIZED` otherwise) and are strictly scoped to the authenticated owner (`404` on missing or cross-owner resources to prevent IDOR).
@@ -185,6 +210,11 @@ All Hosted Zone and DNS Record endpoints require an authenticated `HttpOnly` ses
 - `GET /api/v1/hosted-zones/{zone_id}/records/{record_id}` — Fetch a single record set (`200`).
 - `PATCH /api/v1/hosted-zones/{zone_id}/records/{record_id}` — Update editable fields (`name`, `record_type`, `ttl`, `values`, `routing_policy`, `comment`) after re-validating the complete resulting record and rechecking uniqueness/CNAME conflicts (`200`).
 - `DELETE /api/v1/hosted-zones/{zone_id}/records/{record_id}` — Delete a record set (`204`).
+
+### Bulk Operations, BIND Import & Zone Export
+- `POST /api/v1/hosted-zones/{zone_id}/records/bulk-delete` — Atomically delete up to 100 selected DNS records scoped to an owned Hosted Zone (`200`, returns `{ "deleted_ids", "not_found_ids", "deleted_count" }`).
+- `POST /api/v1/hosted-zones/{zone_id}/records/import-bind` — Parse, validate, preview (`dry_run: true`), or commit (`dry_run: false`) records from a BIND zone file (`200`, supports `skip_conflicts` and returns parsed records, conflicts, line-level errors, warnings, and imported records).
+- `GET /api/v1/hosted-zones/{zone_id}/export` — Download an owned Hosted Zone and its DNS records (`format=json` or `format=bind`; optional comma-separated `record_ids` query param to export a selected subset) with `Content-Disposition: attachment`.
 
 #### Example: Create & Response (`POST /api/v1/hosted-zones/{zone_id}/records`)
 
@@ -251,5 +281,5 @@ Each `DnsRecord` represents a Route 53-style **Resource Record Set** uniquely id
 
 ## Milestone Status
 
-- **Milestone 1–4 (Backend Complete):** Project scaffolding, SQLite infrastructure & migrations, PBKDF2 cookie authentication, Hosted Zones CRUD API, and DNS Records CRUD API + 9-type validation engine.
-- **Upcoming Milestones (5–7):** Frontend Route 53 console shell, auth flow, Hosted Zones & DNS Records management UI, and end-to-end verification.
+- **Backend & Core Console (Complete):** SQLite infrastructure & migrations, PBKDF2 cookie authentication, Hosted Zones CRUD API, DNS Records CRUD API + 9-type validation engine, and AWS Route 53-inspired console UI.
+- **Bonus Features (Complete):** BIND Zone File Import (upload/paste, preview, validation, commit), Hosted Zone Export (JSON & BIND), persistent Light/Dark Mode, Keyboard Shortcuts + help modal, and Bulk Operations (multi-select, bulk delete, bulk export).

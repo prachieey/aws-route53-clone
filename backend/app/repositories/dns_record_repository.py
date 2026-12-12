@@ -184,3 +184,89 @@ class DnsRecordRepository:
         except SQLAlchemyError:
             self._db.rollback()
             raise
+
+    def list_all_for_zone(
+        self,
+        hosted_zone_id: str,
+        *,
+        record_ids: list[str] | None = None,
+    ) -> list[DnsRecord]:
+        filters = [DnsRecord.hosted_zone_id == hosted_zone_id]
+        if record_ids is not None:
+            if not record_ids:
+                return []
+            filters.append(DnsRecord.id.in_(record_ids))
+        stmt = (
+            select(DnsRecord)
+            .where(*filters)
+            .order_by(
+                DnsRecord.normalized_name.asc(), DnsRecord.record_type.asc(), DnsRecord.id.asc()
+            )
+        )
+        return list(self._db.scalars(stmt).all())
+
+    def delete_many_in_zone(
+        self,
+        hosted_zone_id: str,
+        record_ids: list[str],
+    ) -> tuple[list[str], list[str]]:
+        """Atomically delete matching records scoped to a hosted zone."""
+        unique_ids = list(dict.fromkeys(record_ids))
+        stmt = select(DnsRecord).where(
+            DnsRecord.hosted_zone_id == hosted_zone_id,
+            DnsRecord.id.in_(unique_ids),
+        )
+        found_records = list(self._db.scalars(stmt).all())
+        found_by_id = {rec.id: rec for rec in found_records}
+
+        deleted_ids: list[str] = []
+        not_found_ids: list[str] = []
+        for rec_id in unique_ids:
+            record = found_by_id.get(rec_id)
+            if record is not None:
+                self._db.delete(record)
+                deleted_ids.append(rec_id)
+            else:
+                not_found_ids.append(rec_id)
+
+        if deleted_ids:
+            try:
+                self._db.commit()
+            except SQLAlchemyError:
+                self._db.rollback()
+                raise
+
+        return deleted_ids, not_found_ids
+
+    def create_many(
+        self,
+        *,
+        hosted_zone_id: str,
+        items: list[tuple[str, DnsRecordType, int, list[str], RoutingPolicy, str]],
+    ) -> list[DnsRecord]:
+        """Atomically insert multiple validated DNS records into a hosted zone."""
+        created: list[DnsRecord] = []
+        for name, record_type, ttl, values, routing_policy, comment in items:
+            encoded_values = validate_values_json_payload(json.dumps(values))
+            rec = DnsRecord(
+                hosted_zone_id=hosted_zone_id,
+                name=name,
+                record_type=record_type,
+                ttl=ttl,
+                values_json=encoded_values,
+                routing_policy=routing_policy,
+                comment=comment,
+            )
+            self._db.add(rec)
+            created.append(rec)
+
+        if created:
+            try:
+                self._db.commit()
+            except SQLAlchemyError:
+                self._db.rollback()
+                raise
+            for rec in created:
+                self._db.refresh(rec)
+
+        return created

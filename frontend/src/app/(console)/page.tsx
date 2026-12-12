@@ -1,89 +1,372 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Globe, ShieldCheck, Layers } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/layout";
-import { Badge } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 import { useAuth } from "@/features/auth";
+import {
+  formatZoneTypeLabel,
+  listHostedZones,
+  type HostedZone,
+} from "@/features/hosted-zones";
+
+type GetStartedAction = "hosted-zones" | "records" | "health-checks";
+
+const RECORD_TYPE_SUMMARY = [
+  { type: "A", desc: "IPv4 address" },
+  { type: "AAAA", desc: "IPv6 address" },
+  { type: "CNAME", desc: "Canonical name" },
+  { type: "TXT", desc: "Text / SPF / DKIM" },
+  { type: "MX", desc: "Mail exchange" },
+  { type: "NS", desc: "Name servers" },
+  { type: "PTR", desc: "Pointer record" },
+  { type: "SRV", desc: "Service locator" },
+  { type: "CAA", desc: "Cert authority" },
+] as const;
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const router = useRouter();
+
+  const [zones, setZones] = useState<HostedZone[]>([]);
+  const [totalZones, setTotalZones] = useState<number | null>(null);
+  const [isLoadingZones, setIsLoadingZones] = useState(true);
+  const [selectedAction, setSelectedAction] =
+    useState<GetStartedAction>("hosted-zones");
+
+  useEffect(() => {
+    let active = true;
+    async function loadSummary() {
+      try {
+        const res = await listHostedZones({
+          page: 1,
+          page_size: 50,
+          sort_by: "updated_at",
+          sort_order: "desc",
+        });
+        if (!active) {
+          return;
+        }
+        setZones(res.items);
+        setTotalZones(res.total);
+      } catch {
+        if (active) {
+          setTotalZones(0);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingZones(false);
+        }
+      }
+    }
+    void loadSummary();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const publicCount = zones.filter((z) => z.zone_type === "public").length;
+  const privateCount = zones.filter((z) => z.zone_type === "private").length;
+  const totalRecords = zones.reduce((sum, z) => sum + z.record_count, 0);
+
+  const handleGetStarted = () => {
+    if (selectedAction === "health-checks") {
+      router.push("/health-checks");
+      return;
+    }
+    const firstZone = zones[0];
+    if (selectedAction === "records" && firstZone) {
+      router.push(`/hosted-zones/${encodeURIComponent(firstZone.id)}`);
+      return;
+    }
+    router.push("/hosted-zones");
+  };
 
   return (
-    <div>
+    <div className="space-y-4">
       <PageHeader
         breadcrumbs={[{ label: "Route 53" }, { label: "Dashboard" }]}
-        title="Route 53 Dashboard"
-        description={
-          user
-            ? `Signed in as ${user.full_name} (${user.email}). Manage your DNS Hosted Zones and Resource Record Sets.`
-            : "Manage your DNS Hosted Zones and Resource Record Sets."
-        }
+        title="Route 53"
+        description="Highly available and scalable cloud Domain Name System (DNS) web service."
         actions={
-          <Link
-            href="/hosted-zones"
-            className="inline-flex items-center gap-1.5 rounded bg-[#ec7211] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#d6640d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => router.push("/hosted-zones")}
           >
-            <span>Open Hosted Zones</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+            Create hosted zone
+          </Button>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <section className="rounded border border-[#d5dbdb] bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#16191f]">
-              <Globe className="h-4 w-4 text-[#0972d3]" aria-hidden="true" />
-              <h2>DNS Management</h2>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Left 2/3 Column: DNS Management Summary + Get Started */}
+        <div className="space-y-4 lg:col-span-2">
+          {/* DNS Management Container */}
+          <section className="awsui-container overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+              <div>
+                <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
+                  DNS management
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[#545b64]">
+                  Summary of your Route 53 hosted zones and resource record sets
+                </p>
+              </div>
+              <Link
+                href="/hosted-zones"
+                className="text-[13px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline"
+              >
+                View hosted zones
+              </Link>
             </div>
-            <Badge variant="info">Core</Badge>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#545b64]">
-            Create and manage public or private Hosted Zones and all 9 standard
-            DNS record types (A, AAAA, CNAME, TXT, MX, NS, PTR, SRV, CAA).
-          </p>
-          <div className="mt-4">
-            <Link
-              href="/hosted-zones"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0972d3] hover:underline"
-            >
-              <span>Go to Hosted Zones</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-        </section>
 
-        <section className="rounded border border-[#d5dbdb] bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#16191f]">
-              <ShieldCheck
-                className="h-4 w-4 text-[#037f0c]"
-                aria-hidden="true"
-              />
-              <h2>Session Security</h2>
+            <div className="grid grid-cols-2 divide-y divide-[#eaeded] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="px-4 py-3">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Hosted zones
+                </p>
+                <Link
+                  href="/hosted-zones"
+                  className="mt-1 inline-block text-[24px] leading-7 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
+                >
+                  {isLoadingZones ? "—" : (totalZones ?? 0)}
+                </Link>
+              </div>
+              <div className="px-4 py-3">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Public zones
+                </p>
+                <p className="mt-1 text-[24px] leading-7 font-bold tabular-nums text-[#16191f]">
+                  {isLoadingZones ? "—" : publicCount}
+                </p>
+              </div>
+              <div className="px-4 py-3">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Private zones
+                </p>
+                <p className="mt-1 text-[24px] leading-7 font-bold tabular-nums text-[#16191f]">
+                  {isLoadingZones ? "—" : privateCount}
+                </p>
+              </div>
+              <div className="px-4 py-3">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  DNS records
+                </p>
+                <p className="mt-1 text-[24px] leading-7 font-bold tabular-nums text-[#16191f]">
+                  {isLoadingZones ? "—" : totalRecords}
+                </p>
+              </div>
             </div>
-            <Badge variant="success">Active</Badge>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#545b64]">
-            Authenticated via server-verified HttpOnly session cookies backed by
-            persistent SQLite storage with owner-scoped resource isolation.
-          </p>
-        </section>
 
-        <section className="rounded border border-[#d5dbdb] bg-white p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#16191f]">
-              <Layers className="h-4 w-4 text-[#545b64]" aria-hidden="true" />
-              <h2>Console Modules</h2>
+            {/* Recent Hosted Zones */}
+            {!isLoadingZones && zones.length > 0 ? (
+              <div className="border-t border-[#eaeded] px-4 py-3">
+                <h3 className="mb-2 text-[12px] font-bold tracking-wide text-[#545b64] uppercase">
+                  Recently updated hosted zones
+                </h3>
+                <ul className="divide-y divide-[#eaeded]" role="list">
+                  {zones.slice(0, 5).map((zone) => (
+                    <li
+                      key={zone.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-[13px]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/hosted-zones/${encodeURIComponent(zone.id)}`}
+                          className="font-semibold text-[#0972d3] hover:text-[#033160] hover:underline"
+                        >
+                          {zone.name}
+                        </Link>
+                        <span className="font-mono text-[12px] text-[#545b64]">
+                          {zone.id}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 text-[12px] text-[#545b64]">
+                        <span>{formatZoneTypeLabel(zone.zone_type)}</span>
+                        <span className="tabular-nums">
+                          {zone.record_count}{" "}
+                          {zone.record_count === 1 ? "record" : "records"}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+
+          {/* Route 53 Classic "Get Started" Container */}
+          <section className="awsui-container overflow-hidden">
+            <div className="border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+              <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
+                Get started
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#545b64]">
+                Choose a workflow to configure DNS routing in Route 53
+              </p>
             </div>
-            <Badge variant="neutral">Shell</Badge>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#545b64]">
-            Navigate between Dashboard, Hosted Zones, Traffic Policies, Health
-            Checks, Resolver, and Profiles using the collapsible left sidebar.
-          </p>
-        </section>
+
+            <div className="space-y-2 px-4 py-3.5">
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+                  selectedAction === "hosted-zones"
+                    ? "border-[#0972d3] bg-[#f2f8fd]"
+                    : "border-[#eaeded] bg-white hover:bg-[#fafafa]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="route53-get-started"
+                  value="hosted-zones"
+                  checked={selectedAction === "hosted-zones"}
+                  onChange={() => setSelectedAction("hosted-zones")}
+                  className="mt-0.5 h-4 w-4 accent-[#0972d3]"
+                />
+                <div>
+                  <p className="text-[13px] font-bold text-[#16191f]">
+                    Create hosted zone
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#545b64]">
+                    Create a public or private hosted zone container to define
+                    how you want to route traffic for a domain and its
+                    subdomains.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+                  selectedAction === "records"
+                    ? "border-[#0972d3] bg-[#f2f8fd]"
+                    : "border-[#eaeded] bg-white hover:bg-[#fafafa]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="route53-get-started"
+                  value="records"
+                  checked={selectedAction === "records"}
+                  onChange={() => setSelectedAction("records")}
+                  className="mt-0.5 h-4 w-4 accent-[#0972d3]"
+                />
+                <div>
+                  <p className="text-[13px] font-bold text-[#16191f]">
+                    Manage DNS resource record sets
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#545b64]">
+                    Add, edit, search, and validate all 9 standard DNS record
+                    types (A, AAAA, CNAME, TXT, MX, NS, PTR, SRV, CAA).
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+                  selectedAction === "health-checks"
+                    ? "border-[#0972d3] bg-[#f2f8fd]"
+                    : "border-[#eaeded] bg-white hover:bg-[#fafafa]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="route53-get-started"
+                  value="health-checks"
+                  checked={selectedAction === "health-checks"}
+                  onChange={() => setSelectedAction("health-checks")}
+                  className="mt-0.5 h-4 w-4 accent-[#0972d3]"
+                />
+                <div>
+                  <p className="text-[13px] font-bold text-[#16191f]">
+                    Explore Route 53 availability monitoring
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#545b64]">
+                    Inspect Health Checks, Traffic Policies, Resolver, and
+                    Profiles in the Route 53 console navigation.
+                  </p>
+                </div>
+              </label>
+
+              <div className="flex justify-end pt-1.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleGetStarted}
+                >
+                  Get started
+                </Button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Right 1/3 Column: Supported Record Types & Service Details */}
+        <div className="space-y-4">
+          <section className="awsui-container overflow-hidden">
+            <div className="border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+              <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
+                Supported DNS record types
+              </h2>
+            </div>
+            <div className="divide-y divide-[#eaeded] px-4 py-1">
+              {RECORD_TYPE_SUMMARY.map((item) => (
+                <div
+                  key={item.type}
+                  className="flex items-center justify-between py-1.5 text-[12px]"
+                >
+                  <Badge variant="neutral" className="font-mono">
+                    {item.type}
+                  </Badge>
+                  <span className="text-[#414d5c]">{item.desc}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="awsui-container overflow-hidden">
+            <div className="border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+              <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
+                Console status
+              </h2>
+            </div>
+            <dl className="divide-y divide-[#eaeded] px-4 text-[12px]">
+              <div className="py-2.5">
+                <dt className="text-[#545b64]">Signed-in account</dt>
+                <dd className="mt-0.5 font-semibold text-[#16191f]">
+                  {user ? `${user.full_name} (${user.email})` : "—"}
+                </dd>
+              </div>
+              <div className="py-2.5">
+                <dt className="text-[#545b64]">Session protection</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#037f0c]">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Active (HttpOnly cookie)</span>
+                </dd>
+              </div>
+              <div className="py-2.5">
+                <dt className="text-[#545b64]">Region scope</dt>
+                <dd className="mt-0.5 font-semibold text-[#16191f]">
+                  Global (Route 53)
+                </dd>
+              </div>
+              <div className="py-2.5">
+                <dt className="text-[#545b64]">Documentation</dt>
+                <dd className="mt-0.5">
+                  <Link
+                    href="/hosted-zones"
+                    className="inline-flex items-center gap-1 font-semibold text-[#0972d3] hover:underline"
+                  >
+                    <span>Working with hosted zones</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </Link>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </div>
       </div>
     </div>
   );
