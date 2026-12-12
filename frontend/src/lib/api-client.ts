@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { getActiveSessionSlotHeader } from "@/lib/session-mode";
 
 export interface ApiErrorPayload {
   code: string;
@@ -37,6 +38,7 @@ export async function apiRequest<T>(
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      ...getActiveSessionSlotHeader(),
       ...options.headers,
     },
   });
@@ -88,9 +90,11 @@ export async function apiDownload(
   fallbackFilename: string
 ): Promise<string> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const slotHeaders = getActiveSessionSlotHeader();
   const response = await fetch(`${env.apiBaseUrl}${normalizedPath}`, {
     method: "GET",
     credentials: "include",
+    ...(Object.keys(slotHeaders).length > 0 ? { headers: slotHeaders } : {}),
   });
 
   if (!response.ok) {

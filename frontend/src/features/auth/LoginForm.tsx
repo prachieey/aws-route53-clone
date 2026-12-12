@@ -6,24 +6,48 @@ import { ApiError } from "@/lib/api-client";
 import { Button, Input } from "@/components/ui";
 import { useAuth } from "./AuthProvider";
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_EMAIL_LENGTH = 254;
+const MAX_EMAIL_LOCAL_LENGTH = 64;
+const EMAIL_REGEX =
+  /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
-type UserSignInType = "root" | "iam";
+function isValidEmailAddress(email: string): boolean {
+  if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(email)) {
+    return false;
+  }
+  const atIndex = email.indexOf("@");
+  return atIndex > 0 && atIndex <= MAX_EMAIL_LOCAL_LENGTH;
+}
+const ACCOUNT_ALIAS_REGEX = /^(\d{12}|[a-z0-9][a-z0-9-]{1,62})$/i;
+
+export const SIGN_IN_CONTEXT_STORAGE_KEY = "route53_signin_context";
+
+export type UserSignInType = "root" | "iam";
+
+export interface SignInContextMeta {
+  userType: UserSignInType;
+  accountAlias?: string;
+}
 
 export interface LoginFormProps {
   onSuccess?: () => void;
 }
 
 interface FieldErrors {
+  fullName?: string;
+  accountAlias?: string;
   email?: string;
   password?: string;
 }
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
-  const { login, sessionExpiredMessage, clearSessionExpiredMessage } =
+  const { login, register, sessionExpiredMessage, clearSessionExpiredMessage } =
     useAuth();
 
+  const [mode, setMode] = useState<"signin" | "register">("signin");
   const [userType, setUserType] = useState<UserSignInType>("root");
+  const [fullName, setFullName] = useState("");
+  const [accountAlias, setAccountAlias] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -34,15 +58,31 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   const validate = (): FieldErrors => {
     const errors: FieldErrors = {};
     const trimmedEmail = email.trim();
+    const trimmedAlias = accountAlias.trim();
+
+    if (mode === "register") {
+      if (fullName.trim().length < 2) {
+        errors.fullName = "Full name must be at least 2 characters.";
+      }
+    } else if (
+      userType === "iam" &&
+      trimmedAlias &&
+      !ACCOUNT_ALIAS_REGEX.test(trimmedAlias)
+    ) {
+      errors.accountAlias =
+        "Enter a 12-digit AWS account ID or valid account alias (letters, digits, hyphens).";
+    }
 
     if (!trimmedEmail) {
       errors.email = "Email address is required.";
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+    } else if (!isValidEmailAddress(trimmedEmail)) {
       errors.email = "Enter a valid email address.";
     }
 
     if (!password) {
       errors.password = "Password is required.";
+    } else if (mode === "register" && password.length < 8) {
+      errors.password = "Password must be at least 8 characters.";
     }
 
     return errors;
@@ -61,10 +101,33 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
 
     setIsSubmitting(true);
     try {
-      await login({
-        email: email.trim(),
-        password,
-      });
+      if (mode === "register") {
+        await register({
+          email: email.trim(),
+          full_name: fullName.trim(),
+          password,
+        });
+      } else {
+        await login({
+          email: email.trim(),
+          password,
+        });
+      }
+      try {
+        const meta: SignInContextMeta = {
+          userType: mode === "register" ? "root" : userType,
+          accountAlias:
+            mode === "signin" && userType === "iam" && accountAlias.trim()
+              ? accountAlias.trim()
+              : undefined,
+        };
+        window.sessionStorage.setItem(
+          SIGN_IN_CONTEXT_STORAGE_KEY,
+          JSON.stringify(meta)
+        );
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
       onSuccess?.();
     } catch (error: unknown) {
       if (error instanceof ApiError) {
@@ -80,19 +143,20 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   };
 
   return (
-    <div className="w-full rounded-[4px] border border-[#d5dbdb] bg-white px-6 py-6 shadow-[0_1px_1px_rgba(0,28,36,0.08)]">
+    <div className="awsui-container w-full px-6 py-6">
       <div className="mb-4">
-        <h1 className="text-[22px] leading-7 font-bold tracking-[-0.01em] text-[#16191f]">
-          Sign in
+        <h1 className="text-[22px] leading-7 font-bold tracking-[-0.015em] text-[#16191f]">
+          {mode === "register" ? "Create account" : "Sign in"}
         </h1>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* AWS Root user / IAM user selector */}
-        <fieldset className="space-y-2">
+        {mode === "signin" ? (
+          <fieldset className="space-y-2.5">
           <legend className="sr-only">Sign-in user type</legend>
           <label
-            className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+            className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3.5 py-3 transition-colors ${
               userType === "root"
                 ? "border-[#0972d3] bg-[#f2f8fd]"
                 : "border-[#d5dbdb] bg-white hover:bg-[#fafafa]"
@@ -117,7 +181,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </label>
 
           <label
-            className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+            className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3.5 py-3 transition-colors ${
               userType === "iam"
                 ? "border-[#0972d3] bg-[#f2f8fd]"
                 : "border-[#d5dbdb] bg-white hover:bg-[#fafafa]"
@@ -141,11 +205,12 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             </div>
           </label>
         </fieldset>
+        ) : null}
 
         {sessionExpiredMessage ? (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-[3px] border border-[#8d6605] bg-[#fffaf0] p-2.5 text-[12px] leading-4 text-[#16191f]"
+            className="flex items-start gap-2 rounded-[8px] border border-[#8d6605] bg-[#fffaf0] p-3 text-[12px] leading-4 text-[#16191f]"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#8d6605]"
@@ -158,7 +223,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         {formError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] leading-4 text-[#16191f]"
+            className="flex items-start gap-2 rounded-[8px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] leading-4 text-[#16191f]"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#d13212]"
@@ -166,6 +231,46 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             />
             <span>{formError}</span>
           </div>
+        ) : null}
+
+        {mode === "register" ? (
+          <Input
+            label="Full name"
+            name="full_name"
+            type="text"
+            autoComplete="name"
+            required
+            placeholder="Alex Rivera"
+            value={fullName}
+            disabled={isSubmitting}
+            error={fieldErrors.fullName}
+            onChange={(event) => {
+              setFullName(event.target.value);
+              if (fieldErrors.fullName) {
+                setFieldErrors((prev) => ({ ...prev, fullName: undefined }));
+              }
+            }}
+          />
+        ) : userType === "iam" ? (
+          <Input
+            label="Account ID (12 digits) or account alias"
+            name="account_alias"
+            type="text"
+            placeholder="e.g., 123456789012 or route53-local"
+            helperText="Optional mock IAM account context shown in your console account menu."
+            value={accountAlias}
+            disabled={isSubmitting}
+            error={fieldErrors.accountAlias}
+            onChange={(event) => {
+              setAccountAlias(event.target.value);
+              if (fieldErrors.accountAlias) {
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  accountAlias: undefined,
+                }));
+              }
+            }}
+          />
         ) : null}
 
         <Input
@@ -210,7 +315,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             disabled={isSubmitting}
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute top-[27px] right-2 rounded-[2px] p-1 text-[#545b64] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3] disabled:opacity-50"
+            className="absolute top-[28px] right-2.5 rounded-[6px] p-1 text-[#545b64] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3] disabled:opacity-50"
           >
             {showPassword ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -228,8 +333,31 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             loading={isSubmitting}
             className="w-full"
           >
-            {isSubmitting ? "Signing in..." : "Sign in"}
+            {isSubmitting
+              ? mode === "register"
+                ? "Creating account..."
+                : "Signing in..."
+              : mode === "register"
+                ? "Create account"
+                : "Sign in"}
           </Button>
+        </div>
+
+        <div className="text-center">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => {
+              setMode((prev) => (prev === "signin" ? "register" : "signin"));
+              setFieldErrors({});
+              setFormError(null);
+            }}
+            className="text-[13px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          >
+            {mode === "signin"
+              ? "Create a new account"
+              : "Already have an account? Sign in"}
+          </button>
         </div>
 
         <div className="flex items-start gap-2 border-t border-[#eaeded] pt-3.5 text-[12px] leading-4 text-[#545b64]">

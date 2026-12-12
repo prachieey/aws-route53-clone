@@ -310,7 +310,7 @@ export function BindImportModal({
         </>
       }
     >
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-0.5">
+      <div className="space-y-4">
         {/* File Upload Dropzone */}
         <div
           onDragOver={(event) => {
@@ -321,7 +321,7 @@ export function BindImportModal({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
-          className={`flex flex-col items-center justify-between gap-3 rounded-[4px] border border-dashed px-4 py-3.5 transition-colors sm:flex-row ${
+          className={`flex flex-col items-center justify-between gap-3 rounded-[10px] border border-dashed px-4 py-4 transition-colors sm:flex-row ${
             isDragging
               ? "border-[#0972d3] bg-[#f2f8fd]"
               : "border-[#879596] bg-[#fafafa]"
@@ -399,7 +399,7 @@ export function BindImportModal({
               applyContentChange(event.target.value);
             }}
             placeholder={`$ORIGIN ${zoneName}.\n$TTL 300\n@   IN  A   203.0.113.10\nwww IN  CNAME app.${zoneName}.`}
-            className="block w-full rounded-[3px] border border-[#879596] bg-white p-2.5 font-mono text-[12px] leading-5 text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-1 focus:ring-[#0972d3] disabled:cursor-not-allowed disabled:opacity-60"
+            className="block w-full rounded-[8px] border border-[#879596] bg-white p-3 font-mono text-[12px] leading-5 text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </div>
 
@@ -425,7 +425,7 @@ export function BindImportModal({
         {apiError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] px-3 py-2.5 text-[12px] text-[#16191f]"
+            className="flex items-start gap-2 rounded-[8px] border border-[#d13212] bg-[#fdf3f1] px-3 py-2.5 text-[12px] text-[#16191f]"
           >
             <XCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#d13212]"
@@ -460,7 +460,7 @@ export function BindImportModal({
             {preview.errors.length > 0 ? (
               <div
                 role="alert"
-                className="rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]"
+                className="rounded-[8px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]"
               >
                 <p className="font-bold text-[#d13212]">
                   Validation errors ({preview.errors.length})
@@ -479,7 +479,7 @@ export function BindImportModal({
             ) : null}
 
             {preview.warnings.length > 0 ? (
-              <div className="rounded-[3px] border border-[#8d6605] bg-[#fffce9] p-3 text-[12px] text-[#16191f]">
+              <div className="rounded-[8px] border border-[#8d6605] bg-[#fffce9] p-3 text-[12px] text-[#16191f]">
                 <p className="flex items-center gap-1.5 font-bold text-[#8d6605]">
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Warnings ({preview.warnings.length})</span>
@@ -493,7 +493,7 @@ export function BindImportModal({
             ) : null}
 
             {preview.records.length > 0 ? (
-              <div className="overflow-x-auto rounded-[4px] border border-[#d5dbdb]">
+              <div className="overflow-x-auto rounded-[10px] border border-[#d5dbdb]">
                 <table className="min-w-full border-collapse text-left text-[12px]">
                   <thead className="border-b border-[#d5dbdb] bg-[#fafafa] text-[#545b64]">
                     <tr>

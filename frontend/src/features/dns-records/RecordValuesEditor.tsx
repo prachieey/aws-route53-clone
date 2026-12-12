@@ -125,15 +125,20 @@ export function RecordValuesEditor({
         ) : null}
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {rows.map((row, index) => {
           const rowError = rowErrors[index];
           const rowNum = index + 1;
+          const isStructured = row.kind !== "simple";
 
           return (
             <div
               key={index}
-              className="rounded-[3px] border border-[#eaeded] bg-[#fafafa] p-3"
+              className={
+                isStructured
+                  ? "rounded-[8px] border border-[#eaeded] bg-[#fafafa] p-3"
+                  : ""
+              }
             >
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">

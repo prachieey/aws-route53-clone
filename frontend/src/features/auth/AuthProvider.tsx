@@ -11,14 +11,29 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError } from "@/lib/api-client";
-import { getCurrentUser, loginRequest, logoutRequest } from "./auth-api";
-import type { AuthStatus, AuthUser, LoginPayload } from "./types";
+import {
+  MULTI_SESSION_CHANGE_EVENT,
+  MULTI_SESSION_STORAGE_KEY,
+} from "@/lib/session-mode";
+import {
+  getCurrentUser,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+} from "./auth-api";
+import type {
+  AuthStatus,
+  AuthUser,
+  LoginPayload,
+  RegisterPayload,
+} from "./types";
 
 export interface AuthContextValue {
   user: AuthUser | null;
   status: AuthStatus;
   sessionExpiredMessage: string | null;
   login: (payload: LoginPayload) => Promise<AuthUser>;
+  register: (payload: RegisterPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
   clearSessionExpiredMessage: () => void;
@@ -78,9 +93,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isMountedRef.current = true;
     void refreshSession();
 
+    const handleMultiSessionChange = () => {
+      void refreshSession();
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === MULTI_SESSION_STORAGE_KEY) {
+        void refreshSession();
+      }
+    };
+
+    window.addEventListener(
+      MULTI_SESSION_CHANGE_EVENT,
+      handleMultiSessionChange
+    );
+    window.addEventListener("storage", handleStorage);
+
     return () => {
       isMountedRef.current = false;
       requestSeqRef.current += 1;
+      window.removeEventListener(
+        MULTI_SESSION_CHANGE_EVENT,
+        handleMultiSessionChange
+      );
+      window.removeEventListener("storage", handleStorage);
     };
   }, [refreshSession]);
 
@@ -89,6 +124,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const seq = nextRequestSeq();
       try {
         const response = await loginRequest(payload);
+        if (isLatestRequest(seq)) {
+          setUser(response.user);
+          setStatus("authenticated");
+          setSessionExpiredMessage(null);
+        }
+        return response.user;
+      } catch (error: unknown) {
+        if (isLatestRequest(seq)) {
+          setStatus((prev) => (prev === "loading" ? "unauthenticated" : prev));
+        }
+        throw error;
+      }
+    },
+    [nextRequestSeq, isLatestRequest]
+  );
+
+  const register = useCallback(
+    async (payload: RegisterPayload): Promise<AuthUser> => {
+      const seq = nextRequestSeq();
+      try {
+        const response = await registerRequest(payload);
         if (isLatestRequest(seq)) {
           setUser(response.user);
           setStatus("authenticated");
@@ -128,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       sessionExpiredMessage,
       login,
+      register,
       logout,
       refreshSession,
       clearSessionExpiredMessage,
@@ -137,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       sessionExpiredMessage,
       login,
+      register,
       logout,
       refreshSession,
       clearSessionExpiredMessage,

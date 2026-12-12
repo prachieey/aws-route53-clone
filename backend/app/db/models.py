@@ -3,7 +3,7 @@ from __future__ import annotations
 import secrets
 import string
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -70,6 +70,12 @@ def generate_hosted_zone_id() -> str:
     """Generate a Route 53-style Hosted Zone identifier (e.g., Z0123456789ABCDEF)."""
     suffix = "".join(secrets.choice(ZONE_ID_ALPHABET) for _ in range(16))
     return f"Z{suffix}"
+
+
+def generate_prefixed_id(prefix: str, length: int = 12) -> str:
+    """Generate a Route 53-style prefixed identifier."""
+    suffix = "".join(secrets.choice(ZONE_ID_ALPHABET) for _ in range(length))
+    return f"{prefix}{suffix}"
 
 
 class User(Base):
@@ -216,6 +222,226 @@ class DnsRecord(Base):
     @validates("values_json")
     def _validate_values_json(self, _key: str, value: str) -> str:
         return validate_values_json_payload(value)
+
+
+class TrafficPolicy(Base):
+    __tablename__ = "traffic_policies"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_traffic_policies_owner_name"),
+        CheckConstraint(
+            "routing_type IN ('weighted', 'latency', 'failover', 'geolocation', 'geoproximity')",
+            name="ck_traffic_policies_routing_type",
+        ),
+        CheckConstraint("version >= 1", name="ck_traffic_policies_version"),
+        Index("ix_traffic_policies_owner_name", "owner_id", "name"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: generate_prefixed_id("TP", 12),
+    )
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    routing_type: Mapped[str] = mapped_column(String(24), nullable=False, default="weighted")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    endpoints_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    associated_records_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class HealthCheck(Base):
+    __tablename__ = "health_checks"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_health_checks_owner_name"),
+        CheckConstraint("protocol IN ('HTTP', 'HTTPS', 'TCP')", name="ck_health_checks_protocol"),
+        CheckConstraint("port >= 1 AND port <= 65535", name="ck_health_checks_port"),
+        CheckConstraint("interval_seconds IN (10, 30)", name="ck_health_checks_interval"),
+        CheckConstraint(
+            "failure_threshold >= 1 AND failure_threshold <= 10",
+            name="ck_health_checks_threshold",
+        ),
+        CheckConstraint(
+            "status IN ('healthy', 'unhealthy', 'impaired')",
+            name="ck_health_checks_status",
+        ),
+        Index("ix_health_checks_owner_name", "owner_id", "name"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: generate_prefixed_id("HC", 12),
+    )
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    protocol: Mapped[str] = mapped_column(String(10), nullable=False, default="HTTPS")
+    endpoint: Mapped[str] = mapped_column(String(255), nullable=False)
+    port: Mapped[int] = mapped_column(Integer, nullable=False, default=443)
+    path: Mapped[str] = mapped_column(String(255), nullable=False, default="/")
+    interval_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    failure_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="healthy")
+    last_checked_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class ResolverEndpoint(Base):
+    __tablename__ = "resolver_endpoints"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_resolver_endpoints_owner_name"),
+        CheckConstraint("direction IN ('INBOUND', 'OUTBOUND')", name="ck_resolver_ep_direction"),
+        CheckConstraint(
+            "status IN ('OPERATIONAL', 'CREATING', 'ACTION_NEEDED')",
+            name="ck_resolver_ep_status",
+        ),
+        Index("ix_resolver_endpoints_owner_name", "owner_id", "name"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: generate_prefixed_id("RSLV", 10),
+    )
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    direction: Mapped[str] = mapped_column(String(16), nullable=False, default="INBOUND")
+    vpc_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    ip_addresses_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="OPERATIONAL")
+    comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class ResolverRule(Base):
+    __tablename__ = "resolver_rules"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_resolver_rules_owner_name"),
+        CheckConstraint(
+            "rule_type IN ('FORWARD', 'SYSTEM', 'RECURSIVE')",
+            name="ck_resolver_rule_type",
+        ),
+        CheckConstraint("status IN ('COMPLETE', 'FAILED')", name="ck_resolver_rule_status"),
+        Index("ix_resolver_rules_owner_name", "owner_id", "name"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: generate_prefixed_id("RRUL", 10),
+    )
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    domain_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    rule_type: Mapped[str] = mapped_column(String(16), nullable=False, default="FORWARD")
+    resolver_endpoint_id: Mapped[Optional[str]] = mapped_column(  # noqa: UP007
+        String(36),
+        ForeignKey("resolver_endpoints.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    target_ips_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    associated_vpcs_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="COMPLETE")
+    comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class DnsProfile(Base):
+    __tablename__ = "dns_profiles"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_dns_profiles_owner_name"),
+        CheckConstraint("status IN ('COMPLETE', 'FAILED')", name="ck_dns_profiles_status"),
+        Index("ix_dns_profiles_owner_name", "owner_id", "name"),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: generate_prefixed_id("PROF", 10),
+    )
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="COMPLETE")
+    comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    associations: Mapped[list[DnsProfileAssociation]] = relationship(
+        back_populates="profile",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class DnsProfileAssociation(Base):
+    __tablename__ = "dns_profile_associations"
+    __table_args__ = (
+        UniqueConstraint(
+            "profile_id",
+            "resource_type",
+            "resource_id",
+            name="uq_dns_profile_assoc_unique",
+        ),
+        CheckConstraint(
+            "resource_type IN ('VPC', 'HOSTED_ZONE', 'RESOLVER_RULE', 'FIREWALL_RULE_GROUP')",
+            name="ck_dns_profile_assoc_type",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    profile_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("dns_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    resource_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    resource_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
+
+    profile: Mapped[DnsProfile] = relationship(back_populates="associations")
 
 
 DNS_RECORDS_CNAME_INSERT_TRIGGER_SQL = """

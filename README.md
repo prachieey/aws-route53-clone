@@ -172,7 +172,7 @@ npm run build
 
 ## SQLite Database Schema
 
-The persistent SQLite database (`backend/data/route53.db`) enforces `PRAGMA foreign_keys = ON`, `WAL` journal mode, `CHECK` constraints, and CNAME integrity triggers across four tables:
+The persistent SQLite database (`backend/data/route53.db`) enforces `PRAGMA foreign_keys = ON`, `WAL` journal mode, `CHECK` constraints, and CNAME integrity triggers across 10 tables:
 
 | Table | Primary Key | Key Columns & Constraints |
 | :--- | :--- | :--- |
@@ -180,6 +180,12 @@ The persistent SQLite database (`backend/data/route53.db`) enforces `PRAGMA fore
 | `sessions` | `id` (`VARCHAR(36)` UUID) | `user_id` (`FK -> users.id ON DELETE CASCADE`), `token_hash` (`UNIQUE` SHA-256), `expires_at`, `created_at` |
 | `hosted_zones` | `id` (`VARCHAR(32)` `Z...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `normalized_name`, `zone_type` (`public` \| `private`), `comment`, `created_at`, `updated_at`. Enforces `UNIQUE (owner_id, normalized_name)` and `is_valid_hosted_zone_fqdn(normalized_name) = 1`. |
 | `dns_records` | `id` (`VARCHAR(36)` UUID) | `hosted_zone_id` (`FK -> hosted_zones.id ON DELETE CASCADE`), `name`, `normalized_name`, `record_type` (9 types), `ttl` (`0..2147483647`), `values_json`, `routing_policy` (`simple`), `comment`, `created_at`, `updated_at`. Enforces `UNIQUE (hosted_zone_id, normalized_name, record_type)`, FQDN/JSON `CHECK` constraints, and `BEFORE INSERT`/`BEFORE UPDATE` CNAME apex & coexistence triggers. |
+| `traffic_policies` | `id` (`VARCHAR(36)` `TP...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `routing_type` (`weighted` \| `latency` \| `failover` \| `geolocation` \| `geoproximity`), `version`, `endpoints_json`, `associated_records_json`, `comment`. Enforces `UNIQUE (owner_id, name)`. |
+| `health_checks` | `id` (`VARCHAR(36)` `HC...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `protocol` (`HTTP` \| `HTTPS` \| `TCP`), `endpoint`, `port`, `path`, `interval_seconds` (`10` \| `30`), `failure_threshold`, `status` (`healthy` \| `unhealthy` \| `impaired`), `last_checked_at`, `comment`. Enforces `UNIQUE (owner_id, name)`. |
+| `resolver_endpoints` | `id` (`VARCHAR(36)` `RSLV...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `direction` (`INBOUND` \| `OUTBOUND`), `vpc_id`, `ip_addresses_json`, `status`, `comment`. Enforces `UNIQUE (owner_id, name)`. |
+| `resolver_rules` | `id` (`VARCHAR(36)` `RRUL...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `domain_name`, `rule_type` (`FORWARD` \| `SYSTEM` \| `RECURSIVE`), `resolver_endpoint_id` (`FK -> resolver_endpoints.id ON DELETE SET NULL`), `target_ips_json`, `associated_vpcs_json`, `status`, `comment`. |
+| `dns_profiles` | `id` (`VARCHAR(36)` `PROF...`) | `owner_id` (`FK -> users.id ON DELETE CASCADE`), `name`, `status` (`COMPLETE` \| `FAILED`), `comment`. Enforces `UNIQUE (owner_id, name)`. |
+| `dns_profile_associations` | `id` (`VARCHAR(36)` UUID) | `profile_id` (`FK -> dns_profiles.id ON DELETE CASCADE`), `resource_type` (`VPC` \| `HOSTED_ZONE` \| `RESOLVER_RULE` \| `FIREWALL_RULE_GROUP`), `resource_id`, `resource_name`. Enforces `UNIQUE (profile_id, resource_type, resource_id)`. |
 
 ---
 
@@ -189,9 +195,12 @@ All Hosted Zone and DNS Record endpoints require an authenticated `HttpOnly` ses
 
 ### Health & Authentication
 - `GET /api/v1/health` — Service and SQLite health check (`200`).
+- `POST /api/v1/auth/register` — Register a new user account `{ "email", "full_name", "password" }` with zero preloaded resources and issue an `HttpOnly` session cookie (`201`; `409` on duplicate email).
 - `POST /api/v1/auth/login` — Authenticate with `{ "email", "password" }` and issue `HttpOnly` session cookie (`200`).
 - `POST /api/v1/auth/logout` — Revoke server-side session and clear cookie (`200`).
 - `GET /api/v1/auth/me` — Return current authenticated user (`200`).
+
+> Optional demo seeding can be disabled by setting `SEED_DEMO_ACCOUNT=false` (or leaving `DEMO_USER_PASSWORD` empty) in `backend/.env`.
 
 ### Hosted Zones
 - `GET /api/v1/hosted-zones` — Paginated list supporting `search`, `zone_type` (`public` | `private`), `sort_by` (`name` | `zone_type` | `record_count` | `created_at` | `updated_at`), `sort_order` (`asc` | `desc`), `page` (`1..10000`), `page_size` (`1..100`).
@@ -215,6 +224,12 @@ All Hosted Zone and DNS Record endpoints require an authenticated `HttpOnly` ses
 - `POST /api/v1/hosted-zones/{zone_id}/records/bulk-delete` — Atomically delete up to 100 selected DNS records scoped to an owned Hosted Zone (`200`, returns `{ "deleted_ids", "not_found_ids", "deleted_count" }`).
 - `POST /api/v1/hosted-zones/{zone_id}/records/import-bind` — Parse, validate, preview (`dry_run: true`), or commit (`dry_run: false`) records from a BIND zone file (`200`, supports `skip_conflicts` and returns parsed records, conflicts, line-level errors, warnings, and imported records).
 - `GET /api/v1/hosted-zones/{zone_id}/export` — Download an owned Hosted Zone and its DNS records (`format=json` or `format=bind`; optional comma-separated `record_ids` query param to export a selected subset) with `Content-Disposition: attachment`.
+
+### Simulated Route 53 Modules (Persisted in SQLite, Owner-Scoped)
+- **Traffic Policies (`/api/v1/traffic-policies`):** `GET` (search, `routing_type` filter, sort, pagination), `POST`, `GET /{id}`, `PATCH /{id}` (optional version bump), `DELETE /{id}`.
+- **Health Checks (`/api/v1/health-checks`):** `GET /summary`, `GET` (search, `status`/`protocol` filters, sort, pagination), `POST`, `GET /{id}`, `PATCH /{id}` (including simulated status toggles), `DELETE /{id}`.
+- **Resolver (`/api/v1/resolver`):** `GET`/`POST`/`PATCH`/`DELETE` for `/endpoints` (Inbound/Outbound) and `/rules` (Forward/System/Recursive rules & VPC associations).
+- **Profiles (`/api/v1/profiles`):** `GET`/`POST`/`GET /{id}`/`PATCH /{id}`/`DELETE /{id}`, plus `POST /{id}/associations` and `DELETE /{id}/associations/{assoc_id}`.
 
 #### Example: Create & Response (`POST /api/v1/hosted-zones/{zone_id}/records`)
 
@@ -281,5 +296,6 @@ Each `DnsRecord` represents a Route 53-style **Resource Record Set** uniquely id
 
 ## Milestone Status
 
-- **Backend & Core Console (Complete):** SQLite infrastructure & migrations, PBKDF2 cookie authentication, Hosted Zones CRUD API, DNS Records CRUD API + 9-type validation engine, and AWS Route 53-inspired console UI.
-- **Bonus Features (Complete):** BIND Zone File Import (upload/paste, preview, validation, commit), Hosted Zone Export (JSON & BIND), persistent Light/Dark Mode, Keyboard Shortcuts + help modal, and Bulk Operations (multi-select, bulk delete, bulk export).
+- **Backend & Core Console (Complete):** SQLite infrastructure & migrations, PBKDF2 cookie authentication + self-service registration (`POST /api/v1/auth/register`), optional demo account seeding (`SEED_DEMO_ACCOUNT`), Hosted Zones CRUD API, DNS Records CRUD API + 9-type validation engine, and AWS Route 53-inspired console UI.
+- **Simulated Modules (Complete):** SQLite-backed CRUD APIs and Cloudscape UIs for Traffic Policies, Health Checks (with monitoring summary cards), Resolver (Endpoints & Rules), and Profiles (with resource associations), plus live Dashboard counters.
+- **Bonus Features (Complete):** BIND Zone File Import (upload/paste, preview, validation, commit), Hosted Zone Export (JSON & BIND), persistent Light/Dark Mode, Keyboard Shortcuts + help modal, clickable pagination page numbers, and Bulk Operations (multi-select, bulk delete, bulk export).

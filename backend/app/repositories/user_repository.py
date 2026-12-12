@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import User
@@ -19,7 +20,14 @@ class UserRepository:
         normalized = email.strip().lower()
         return self._db.scalar(select(User).where(User.email == normalized))
 
-    def create(self, *, email: str, full_name: str, password_hash: str) -> User:
+    def create(
+        self,
+        *,
+        email: str,
+        full_name: str,
+        password_hash: str,
+        commit: bool = True,
+    ) -> User:
         user = User(
             email=email.strip().lower(),
             full_name=full_name.strip(),
@@ -27,8 +35,15 @@ class UserRepository:
             is_active=True,
         )
         self._db.add(user)
-        self._db.commit()
-        self._db.refresh(user)
+        try:
+            if commit:
+                self._db.commit()
+                self._db.refresh(user)
+            else:
+                self._db.flush()
+        except SQLAlchemyError:
+            self._db.rollback()
+            raise
         return user
 
     def update_password_hash(self, user: User, password_hash: str) -> User:

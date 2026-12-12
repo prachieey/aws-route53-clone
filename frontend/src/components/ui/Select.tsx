@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import type { SelectHTMLAttributes } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ChevronDown } from "lucide-react";
 
 export interface SelectOption {
   value: string;
@@ -56,35 +56,41 @@ export function Select({
           )}
         </label>
       )}
-      <select
-        id={selectId}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy || undefined}
-        className={[
-          "block h-[32px] w-full rounded-[3px] border bg-white px-2.5 py-1 text-[13px] leading-5 text-[#16191f]",
-          "transition-colors focus:outline-none focus:ring-1 focus:ring-offset-0",
-          error
-            ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]"
-            : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]",
-          "disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
-          className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        {...props}
-      >
-        {placeholder && (
-          <option value="" disabled>
-            {placeholder}
-          </option>
-        )}
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          id={selectId}
+          required={required}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          className={[
+            "block h-[34px] w-full appearance-none rounded-[8px] border bg-white py-1.5 pr-9 pl-3 text-[13px] leading-5 text-[#16191f]",
+            "transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0",
+            error
+              ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]/25"
+              : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]/25",
+            "disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
+            className,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          {...props}
+        >
+          {placeholder && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
+          {options.map((opt) => (
+            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-[#545b64]"
+          aria-hidden="true"
+        />
+      </div>
       {error && (
         <p
           id={errorId}

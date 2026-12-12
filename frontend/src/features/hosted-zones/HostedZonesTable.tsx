@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { Copy } from "lucide-react";
-import { Button, Table, type TableColumn } from "@/components/ui";
+import {
+  Button,
+  Table,
+  type TableColumn,
+  type TableDensity,
+} from "@/components/ui";
 import { formatTimestamp, formatZoneTypeLabel } from "./formatters";
 import type { HostedZone, HostedZoneSortBy, SortOrder } from "./types";
 
@@ -13,6 +18,9 @@ export interface HostedZonesTableProps {
   sortBy: HostedZoneSortBy;
   sortOrder: SortOrder;
   hasActiveFilters: boolean;
+  density?: TableDensity;
+  wrapLines?: boolean;
+  visibleColumns?: readonly string[];
   onSelectZone: (zoneId: string) => void;
   onCopyZoneId: (zoneId: string) => void;
   onSort: (columnKey: HostedZoneSortBy) => void;
@@ -41,6 +49,9 @@ export function HostedZonesTable({
   sortBy,
   sortOrder,
   hasActiveFilters,
+  density = "comfortable",
+  wrapLines = true,
+  visibleColumns,
   onSelectZone,
   onCopyZoneId,
   onSort,
@@ -49,7 +60,7 @@ export function HostedZonesTable({
   onCreateClick,
   onClearFilters,
 }: HostedZonesTableProps) {
-  const columns: TableColumn<HostedZone>[] = [
+  const allColumns: TableColumn<HostedZone>[] = [
     {
       key: "select",
       header: "",
@@ -169,13 +180,27 @@ export function HostedZonesTable({
     },
   ];
 
+  const visibleSet = visibleColumns ? new Set(visibleColumns) : null;
+  const columns = visibleSet
+    ? allColumns.filter(
+        (col) =>
+          col.key === "select" ||
+          col.key === "name" ||
+          col.key === "actions" ||
+          visibleSet.has(col.key)
+      )
+    : allColumns;
+
   return (
     <Table<HostedZone>
       embedded
+      density={density}
+      wrapLines={wrapLines}
       caption="Hosted zones"
       columns={columns}
       data={zones}
       rowKey={(zone) => zone.id}
+      isRowSelected={(zone) => selectedZoneId === zone.id}
       isLoading={isLoading}
       loadingLabel="Loading hosted zones..."
       sortBy={sortBy}

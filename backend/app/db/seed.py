@@ -16,6 +16,9 @@ def seed_demo_user(db: Session, settings: Settings) -> User | None:
     email constraint, rolling back, and returning the existing user without
     modifying their password hash.
     """
+    if not settings.seed_demo_account:
+        return None
+
     email = settings.demo_user_email.strip().lower()
     password = settings.demo_user_password
     full_name = settings.demo_user_name.strip() or "Route 53 Admin"

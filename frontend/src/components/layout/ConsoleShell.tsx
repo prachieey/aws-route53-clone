@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Info, Keyboard, X } from "lucide-react";
 import { RequireAuth } from "@/features/auth";
 import {
@@ -9,6 +9,8 @@ import {
 } from "@/features/shortcuts";
 import { ConsoleHeader } from "./ConsoleHeader";
 import { ConsoleSidebar } from "./ConsoleSidebar";
+
+export const OPEN_HELP_PANEL_EVENT = "route53:open-help-panel";
 
 export interface ConsoleShellProps {
   children: ReactNode;
@@ -22,6 +24,12 @@ export function ConsoleShell({ children }: ConsoleShellProps) {
 
   const toggleShortcutsModal = useCallback(() => {
     setIsShortcutsOpen((prev) => !prev);
+  }, []);
+
+  useEffect(() => {
+    const onOpenHelp = () => setIsHelpOpen(true);
+    window.addEventListener(OPEN_HELP_PANEL_EVENT, onOpenHelp);
+    return () => window.removeEventListener(OPEN_HELP_PANEL_EVENT, onOpenHelp);
   }, []);
 
   useGlobalShortcuts({
@@ -56,40 +64,47 @@ export function ConsoleShell({ children }: ConsoleShellProps) {
           <div className="flex min-w-0 flex-1 flex-col bg-[#f2f3f3]">
             <main
               id="main-content"
-              className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-7"
+              className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8"
             >
               <div className="mx-auto w-full max-w-[1440px]">{children}</div>
             </main>
 
             {/* AWS Console Bottom Utility Bar */}
-            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e9ebed] bg-[#f9fafb] px-5 py-2 text-[12px] text-[#5f6b7a] sm:px-8">
-              <div className="flex items-center gap-4">
-                <span>Amazon Route 53 Console</span>
+            <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#d5dbdb] bg-white px-4 py-1.5 text-[11px] text-[#545b64] sm:px-6 lg:px-8">
+              <div className="flex items-center gap-3">
+                <span>Amazon Route 53</span>
                 <span className="text-[#d5dbdb]">|</span>
-                <span>Local SQLite Control Plane</span>
+                <span>SQLite Control Plane</span>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setIsShortcutsOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+                  className="inline-flex items-center gap-1 text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
                 >
-                  <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Keyboard className="h-3 w-3" aria-hidden="true" />
                   <span>Shortcuts (?)</span>
                 </button>
                 <span className="text-[#d5dbdb]">|</span>
-                <span>Region: Global</span>
-                <span className="text-[#d5dbdb]">|</span>
-                <span>API v1</span>
+                <span>Global</span>
               </div>
             </footer>
           </div>
 
           {/* Cloudscape Right Tools / Info Drawer */}
+          {isHelpOpen ? (
+            <div
+              className="fixed inset-0 z-30 bg-[#000716]/30 xl:hidden"
+              aria-hidden="true"
+              onClick={() => setIsHelpOpen(false)}
+            />
+          ) : null}
           <aside
             aria-label="Help panel"
-            className={`hidden shrink-0 flex-col border-l border-[#d5dbdb] bg-white transition-[width] duration-150 xl:flex ${
-              isHelpOpen ? "w-72" : "w-10"
+            className={`shrink-0 flex-col border-l border-[#d5dbdb] bg-white transition-[width] duration-150 ${
+              isHelpOpen
+                ? "fixed inset-y-0 right-0 top-11 z-40 flex w-72 shadow-xl xl:static xl:z-auto xl:flex xl:shadow-none"
+                : "hidden w-11 xl:flex"
             }`}
           >
             {isHelpOpen ? (

@@ -2,14 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileCode2,
   FileJson,
   RefreshCw,
   Search,
+  Settings,
   X,
 } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
+import { OPEN_HELP_PANEL_EVENT } from "@/components/layout/ConsoleShell";
 import {
   Breadcrumb,
   Button,
@@ -17,7 +21,11 @@ import {
   Dropdown,
   ErrorState,
   Select,
+  TablePreferencesModal,
+  usePersistedTablePreferences,
   useToast,
+  type TableColumnPreferenceOption,
+  type TablePreferencesValue,
 } from "@/components/ui";
 import { useAuth } from "@/features/auth";
 import { exportHostedZone, type ExportFormat } from "@/features/dns-records";
@@ -42,9 +50,46 @@ const TYPE_FILTER_OPTIONS = [
 
 const SEARCH_DEBOUNCE_MS = 250;
 
+const ZONE_COLUMN_PREF_OPTIONS: readonly TableColumnPreferenceOption[] = [
+  { key: "name", label: "Domain name", alwaysVisible: true },
+  { key: "zone_type", label: "Type" },
+  { key: "record_count", label: "Record count" },
+  { key: "comment", label: "Description" },
+  { key: "id", label: "Hosted zone ID" },
+  { key: "created_at", label: "Created" },
+];
+
+const DEFAULT_VISIBLE_ZONE_COLUMNS = [
+  "name",
+  "zone_type",
+  "record_count",
+  "comment",
+  "id",
+  "created_at",
+] as const;
+
+const HOSTED_ZONES_PREFS_STORAGE_KEY = "route53_table_prefs_hosted_zones";
+
+const DEFAULT_HOSTED_ZONE_PREFS: TablePreferencesValue = {
+  pageSize: 20,
+  density: "comfortable",
+  wrapLines: true,
+  visibleColumns: DEFAULT_VISIBLE_ZONE_COLUMNS,
+};
+
 export function HostedZonesView() {
   const { refreshSession } = useAuth();
   const toast = useToast();
+
+  const { preferences, setPreferences } = usePersistedTablePreferences(
+    HOSTED_ZONES_PREFS_STORAGE_KEY,
+    DEFAULT_HOSTED_ZONE_PREFS,
+    DEFAULT_VISIBLE_ZONE_COLUMNS
+  );
+  const pageSize = preferences.pageSize;
+  const tableDensity = preferences.density;
+  const wrapLines = preferences.wrapLines;
+  const visibleColumns = preferences.visibleColumns;
 
   const [zones, setZones] = useState<HostedZone[]>([]);
   const [total, setTotal] = useState(0);
@@ -59,7 +104,6 @@ export function HostedZonesView() {
   const [sortBy, setSortBy] = useState<HostedZoneSortBy>("created_at");
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
 
   const [formModalState, setFormModalState] = useState<{
     isOpen: boolean;
@@ -70,6 +114,23 @@ export function HostedZonesView() {
   const [zoneToDelete, setZoneToDelete] = useState<HostedZone | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("create") === "1") {
+      setFormModalState({ isOpen: true, mode: "create", zone: null });
+      params.delete("create");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${
+        nextSearch ? `?${nextSearch}` : ""
+      }${window.location.hash}`;
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
+  }, []);
 
   const requestSeqRef = useRef(0);
   const isMountedRef = useRef(true);
@@ -300,8 +361,7 @@ export function HostedZonesView() {
   };
 
   const hasActiveFilters = Boolean(debouncedSearch || zoneTypeFilter);
-  const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const endItem = Math.min(page * pageSize, total);
+  const effectiveTotalPages = Math.max(1, totalPages);
 
   return (
     <div className="space-y-3">
@@ -318,13 +378,24 @@ export function HostedZonesView() {
       ) : null}
 
       {/* AWS Route 53 Hosted Zones Table Container */}
-      <section className="awsui-container">
-        {/* Table Header Bar */}
-        <div className="flex flex-col gap-3 rounded-t-[4px] border-b border-[#eaeded] bg-[#fafafa] px-4 py-3.5 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-[18px] leading-6 font-bold tracking-[-0.01em] text-[#16191f]">
-              Hosted zones ({total})
-            </h1>
+      <section className="awsui-container overflow-hidden">
+        {/* Seamless Cloudscape Table Header Bar */}
+        <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
+          <div className="min-w-0 max-w-[560px]">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h1 className="text-[20px] leading-6 font-bold tracking-[-0.015em] text-[#16191f]">
+                Hosted zones ({total})
+              </h1>
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent(OPEN_HELP_PANEL_EVENT))
+                }
+                className="text-[12px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+              >
+                Info
+              </button>
+            </div>
             <p className="mt-1 text-[13px] leading-5 text-[#545b64]">
               A hosted zone is a container for records, and records contain
               information about how you want to route traffic for a specific
@@ -332,22 +403,22 @@ export function HostedZonesView() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="secondary"
               size="md"
+              className="px-2.5"
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
               disabled={isLoading}
               aria-label="Refresh hosted zones"
+              title="Refresh hosted zones"
               onClick={() => void fetchZones()}
-            >
-              Refresh
-            </Button>
+            />
             <Dropdown
               disabled={!selectedZone || isExporting}
               triggerAriaLabel="Export selected hosted zone"
-              triggerClassName="h-[32px] rounded-[3px] border border-[#545b64] bg-white px-3.5 text-[13px] font-bold text-[#16191f] hover:bg-[#fafafa] hover:border-[#16191f]"
+              triggerClassName="h-[34px] rounded-[20px] border-[1.5px] border-[#0972d3] bg-white px-4 text-[13px] font-bold text-[#0972d3] hover:bg-[#f2f8fd] hover:border-[#033160] hover:text-[#033160] disabled:border-[#879596] disabled:text-[#545b64]"
               triggerLabel={
                 <span className="inline-flex items-center gap-1.5">
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -416,15 +487,15 @@ export function HostedZonesView() {
           </div>
         </div>
 
-        {/* AWS Table Filter & Compact Count Strip */}
-        <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        {/* AWS Table Filter + Top-Right Inline Pagination & Preferences Gear */}
+        <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1 sm:max-w-[380px]">
               <label htmlFor="hosted-zones-search" className="sr-only">
                 Find hosted zones
               </label>
               <Search
-                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#545b64]"
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#545b64]"
                 aria-hidden="true"
               />
               <input
@@ -436,7 +507,7 @@ export function HostedZonesView() {
                   setSearchInput(event.target.value);
                   setPage(1);
                 }}
-                className="block h-[32px] w-full rounded-[3px] border border-[#879596] bg-white py-1 pr-8 pl-8 text-[13px] text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-1 focus:ring-[#0972d3]"
+                className="block h-[32px] w-full rounded-[8px] border border-[#879596] bg-white py-1 pr-8 pl-9 text-[13px] text-[#16191f] placeholder:italic placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25"
               />
               {searchInput ? (
                 <button
@@ -489,13 +560,50 @@ export function HostedZonesView() {
             ) : null}
           </div>
 
-          {!isLoading && total > 0 ? (
-            <div className="flex items-center gap-2 text-[12px] text-[#545b64]">
-              <span className="tabular-nums">
-                {startItem}&ndash;{endItem} of {total}
-              </span>
-            </div>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2 self-end lg:self-center">
+            {!isLoading && total > 0 ? (
+              <div className="flex items-center gap-1 text-[13px] text-[#414d5c]">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage(page - 1)}
+                  aria-label="Previous hosted zones page (top)"
+                  className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="min-w-[20px] text-center font-bold tabular-nums text-[#16191f]">
+                  {page}
+                </span>
+                {effectiveTotalPages > 1 ? (
+                  <span className="text-[12px] text-[#545b64]">
+                    / {effectiveTotalPages}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={page >= effectiveTotalPages}
+                  onClick={() => setPage(page + 1)}
+                  aria-label="Next hosted zones page (top)"
+                  className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
+
+            <div className="h-4 w-px bg-[#d5dbdb]" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => setIsPreferencesOpen(true)}
+              aria-label="Hosted zones table preferences"
+              title="Preferences"
+              className="rounded-[6px] p-1.5 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Embedded AWS Data Table */}
@@ -508,6 +616,9 @@ export function HostedZonesView() {
               sortBy={sortBy}
               sortOrder={sortOrder}
               hasActiveFilters={hasActiveFilters}
+              density={tableDensity}
+              wrapLines={wrapLines}
+              visibleColumns={visibleColumns}
               onSelectZone={(zoneId) =>
                 setSelectedZoneId((prev) => (prev === zoneId ? null : zoneId))
               }
@@ -532,7 +643,7 @@ export function HostedZonesView() {
                 isLoading={isLoading}
                 onPageChange={(nextPage) => setPage(nextPage)}
                 onPageSizeChange={(nextSize) => {
-                  setPageSize(nextSize);
+                  setPreferences({ ...preferences, pageSize: nextSize });
                   setPage(1);
                 }}
               />
@@ -550,6 +661,22 @@ export function HostedZonesView() {
         }
         onSuccess={handleFormSuccess}
         onUnauthorized={() => void refreshSession()}
+      />
+
+      <TablePreferencesModal
+        isOpen={isPreferencesOpen}
+        onClose={() => setIsPreferencesOpen(false)}
+        title="Preferences"
+        resourceLabel="hosted zones"
+        columnOptions={ZONE_COLUMN_PREF_OPTIONS}
+        value={preferences}
+        defaultValue={DEFAULT_HOSTED_ZONE_PREFS}
+        onConfirm={(next) => {
+          if (next.pageSize !== pageSize) {
+            setPage(1);
+          }
+          setPreferences(next);
+        }}
       />
 
       <ConfirmDialog
@@ -573,7 +700,7 @@ export function HostedZonesView() {
                 <span className="font-mono text-[12px]">{zoneToDelete.id}</span>
                 )?
               </p>
-              <p className="rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] text-[#16191f]">
+              <p className="rounded-[8px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]">
                 <strong>Warning:</strong> All associated DNS records (
                 {formatRecordCountLabel(zoneToDelete.record_count)}) in this
                 hosted zone will also be permanently deleted. This action cannot

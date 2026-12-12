@@ -1,19 +1,41 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Check,
   ChevronDown,
-  ExternalLink,
   Globe,
-  MessageSquare,
   Moon,
+  ShieldCheck,
   ShieldOff,
   Sun,
 } from "lucide-react";
-import { LoadingState } from "@/components/ui";
+import { Badge, Button, LoadingState } from "@/components/ui";
 import { getSafeRedirectPath, LoginForm, useAuth } from "@/features/auth";
 import { useTheme } from "@/features/theme";
+import {
+  getOrCreateTabSessionSlot,
+  isMultiSessionEnabled,
+  MULTI_SESSION_STORAGE_KEY,
+  setMultiSessionEnabled,
+} from "@/lib/session-mode";
+
+const LANGUAGE_STORAGE_KEY = "route53_language";
+
+interface SupportedLanguage {
+  code: string;
+  label: string;
+}
+
+const DEFAULT_LANGUAGE: SupportedLanguage = {
+  code: "en-US",
+  label: "English (US)",
+};
+
+const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = [
+  DEFAULT_LANGUAGE,
+] as const;
 
 function AwsSignInLogo() {
   return (
@@ -175,13 +197,111 @@ function LoginPageContent() {
 }
 
 export default function LoginPage() {
-  const [language, setLanguage] = useState("English");
   const { theme, toggleTheme } = useTheme();
+  const [selectedLangCode, setSelectedLangCode] = useState<string>("en-US");
+  const [isLangOpen, setIsLangOpen] = useState(false);
+  const [multiSession, setMultiSession] = useState<boolean>(false);
+  const [tabSlot, setTabSlot] = useState<string>("");
+  const [isMultiSessionOpen, setIsMultiSessionOpen] = useState(false);
+
+  const langRef = useRef<HTMLDivElement>(null);
+  const multiSessionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const savedLang = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      const valid = SUPPORTED_LANGUAGES.find((l) => l.code === savedLang);
+      const resolved = valid ? valid.code : "en-US";
+      setSelectedLangCode(resolved);
+      document.documentElement.lang = resolved;
+    } catch {
+      document.documentElement.lang = "en-US";
+    }
+
+    const enabled = isMultiSessionEnabled();
+    setMultiSession(enabled);
+    if (enabled) {
+      setTabSlot(getOrCreateTabSessionSlot());
+    }
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === MULTI_SESSION_STORAGE_KEY) {
+        const nextEnabled = isMultiSessionEnabled();
+        setMultiSession(nextEnabled);
+        if (nextEnabled) {
+          setTabSlot(getOrCreateTabSessionSlot());
+        }
+      }
+      if (event.key === LANGUAGE_STORAGE_KEY && event.newValue) {
+        const match = SUPPORTED_LANGUAGES.find(
+          (l) => l.code === event.newValue
+        );
+        if (match) {
+          setSelectedLangCode(match.code);
+          document.documentElement.lang = match.code;
+        }
+      }
+    };
+
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(event.target as Node)) {
+        setIsLangOpen(false);
+      }
+      if (
+        multiSessionRef.current &&
+        !multiSessionRef.current.contains(event.target as Node)
+      ) {
+        setIsMultiSessionOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsLangOpen(false);
+        setIsMultiSessionOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const currentLanguage =
+    SUPPORTED_LANGUAGES.find((l) => l.code === selectedLangCode) ??
+    DEFAULT_LANGUAGE;
+
+  const handleSelectLanguage = (code: string) => {
+    setSelectedLangCode(code);
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+    } catch {
+      // Ignore storage errors
+    }
+    document.documentElement.lang = code;
+    setIsLangOpen(false);
+  };
+
+  const handleToggleMultiSession = (nextEnabled: boolean) => {
+    setMultiSessionEnabled(nextEnabled);
+    setMultiSession(nextEnabled);
+    if (nextEnabled) {
+      setTabSlot(getOrCreateTabSessionSlot());
+    }
+    setIsMultiSessionOpen(false);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#16191f]">
       {/* Top-right AWS Sign-In utility bar */}
-      <header className="flex w-full items-center justify-end gap-5 px-6 py-3.5 text-[12px] text-[#16191f]">
+      <header className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-1.5 px-4 py-3 text-[12px] text-[#16191f] sm:gap-x-4 sm:px-6">
+        {/* Theme toggle */}
         <button
           type="button"
           onClick={toggleTheme}
@@ -189,66 +309,163 @@ export default function LoginPage() {
             theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
           }
           aria-pressed={theme === "dark"}
-          className="inline-flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
         >
           {theme === "dark" ? (
             <>
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+              <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Light mode</span>
             </>
           ) : (
             <>
-              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+              <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Dark mode</span>
             </>
           )}
         </button>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 text-[#0972d3] hover:text-[#033160] hover:underline"
-        >
-          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Provide feedback</span>
-        </button>
 
-        <span
-          className="inline-flex items-center gap-1.5 text-[#545b64]"
-          title="Multi-session support is disabled in this local console"
-        >
-          <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Multi-session disabled</span>
-        </span>
-
-        <div className="relative inline-flex items-center">
-          <Globe
-            className="pointer-events-none mr-1 h-3.5 w-3.5 text-[#545b64]"
-            aria-hidden="true"
-          />
-          <select
-            aria-label="Language"
-            value={language}
-            onChange={(event) => setLanguage(event.target.value)}
-            className="appearance-none bg-transparent pr-4 text-[12px] font-medium text-[#16191f] focus:outline-none"
+        {/* Functional Multi-session control */}
+        <div ref={multiSessionRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setIsMultiSessionOpen((prev) => !prev);
+              setIsLangOpen(false);
+            }}
+            aria-expanded={isMultiSessionOpen}
+            aria-haspopup="dialog"
+            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
           >
-            <option value="English">English</option>
-          </select>
-          <ChevronDown
-            className="pointer-events-none -ml-3.5 h-3.5 w-3.5 text-[#545b64]"
-            aria-hidden="true"
-          />
+            {multiSession ? (
+              <ShieldCheck
+                className="h-3.5 w-3.5 shrink-0 text-[#037f0c]"
+                aria-hidden="true"
+              />
+            ) : (
+              <ShieldOff
+                className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
+                aria-hidden="true"
+              />
+            )}
+            <span>
+              {multiSession ? "Multi-session enabled" : "Multi-session disabled"}
+            </span>
+            <ChevronDown
+              className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
+              aria-hidden="true"
+            />
+          </button>
+
+          {isMultiSessionOpen ? (
+            <div
+              role="dialog"
+              aria-label="Multi-session settings"
+              className="absolute top-full right-0 z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-[10px] border border-[#d5dbdb] bg-white p-4 text-left shadow-[0_4px_20px_1px_rgba(0,7,22,0.14)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-bold text-[#16191f]">
+                  Multi-session support
+                </p>
+                <Badge variant={multiSession ? "success" : "neutral"}>
+                  {multiSession ? "Enabled" : "Disabled"}
+                </Badge>
+              </div>
+              <p className="mt-1.5 text-[12px] leading-4 text-[#545b64]">
+                {multiSession
+                  ? "Each browser tab maintains its own isolated HttpOnly session cookie so signing in or out in one tab does not replace other tabs."
+                  : "All browser tabs share a single HttpOnly session cookie. Enable multi-session to sign in independently per tab."}
+              </p>
+              {multiSession && tabSlot ? (
+                <p className="mt-2 rounded-[6px] border border-[#eaeded] bg-[#fafafa] px-2.5 py-1.5 font-mono text-[11px] text-[#414d5c]">
+                  Active tab slot: {tabSlot}
+                </p>
+              ) : null}
+              <div className="mt-3 flex justify-end">
+                <Button
+                  type="button"
+                  variant={multiSession ? "secondary" : "primary"}
+                  size="sm"
+                  onClick={() => handleToggleMultiSession(!multiSession)}
+                >
+                  {multiSession
+                    ? "Disable multi-session"
+                    : "Enable multi-session"}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Functional Language selector */}
+        <div ref={langRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setIsLangOpen((prev) => !prev);
+              setIsMultiSessionOpen(false);
+            }}
+            aria-label="Language selector"
+            aria-haspopup="listbox"
+            aria-expanded={isLangOpen}
+            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          >
+            <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{currentLanguage.label}</span>
+            <ChevronDown
+              className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
+              aria-hidden="true"
+            />
+          </button>
+
+          {isLangOpen ? (
+            <div
+              role="listbox"
+              aria-label="Available languages"
+              className="absolute top-full right-0 z-40 mt-1.5 w-56 rounded-[10px] border border-[#d5dbdb] bg-white py-1.5 shadow-[0_4px_20px_1px_rgba(0,7,22,0.14)]"
+            >
+              {SUPPORTED_LANGUAGES.map((lang) => {
+                const isSelected = lang.code === currentLanguage.code;
+                return (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelectLanguage(lang.code)}
+                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-[13px] transition-colors ${
+                      isSelected
+                        ? "bg-[#f2f8fd] font-bold text-[#0972d3]"
+                        : "text-[#16191f] hover:bg-[#f2f3f3]"
+                    }`}
+                  >
+                    <span>{lang.label}</span>
+                    {isSelected ? (
+                      <Check
+                        className="h-3.5 w-3.5 shrink-0 text-[#0972d3]"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+              <p className="mt-1 border-t border-[#eaeded] px-3 pt-1.5 pb-1 text-[11px] text-[#545b64]">
+                Only English (US) is supported in this local clone.
+              </p>
+            </div>
+          ) : null}
         </div>
       </header>
 
-      {/* Main Content: Upper-center AWS logo + 2-column Sign-in & AWS Ops Agent Banner */}
-      <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-6 pt-2 pb-10">
+      {/* Main Content: Upper-center AWS logo + 2-column Sign-in & AWS Console Banner */}
+      <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-4 pt-2 pb-10 sm:px-6">
         {/* AWS Logo placed near upper center */}
         <div className="mb-8 flex justify-center">
           <AwsSignInLogo />
         </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left Side: AWS Sign-In Card */}
-          <div className="lg:col-span-5">
+          <div className="mx-auto w-full max-w-[440px] lg:col-span-5 lg:max-w-none">
             <Suspense fallback={<LoadingState message="Loading sign in..." />}>
               <LoginPageContent />
             </Suspense>
@@ -257,26 +474,17 @@ export default function LoginPage() {
           {/* Right Side: AWS Ops Agent Promotional Banner */}
           <aside
             aria-label="AWS Ops Agent announcement"
-            className="hidden overflow-hidden rounded-[2px] border border-[#d5dbdb] bg-[#000000] text-white lg:col-span-7 lg:flex lg:flex-col"
+            className="hidden overflow-hidden rounded-[16px] border border-[#d5dbdb] bg-[#000000] text-white shadow-[0_1px_8px_rgba(0,28,36,0.12)] lg:col-span-7 lg:flex lg:flex-col"
           >
             {/* Black content area */}
             <div className="flex flex-1 flex-col justify-center bg-[#000000] px-10 py-10">
               <h2 className="text-[28px] leading-[36px] font-bold tracking-[-0.02em] text-white">
-                AWS Ops Agent (formerly AWS DevOps Agent)
+                Amazon Route 53 Local Console
               </h2>
               <p className="mt-3 text-[15px] leading-[22px] font-normal text-[#d5dbdb]">
-                Your command center for agent-driven operations
+                Manage Hosted Zones and DNS Resource Record Sets with persistent
+                SQLite storage and RFC-aligned validation.
               </p>
-              <div className="mt-6">
-                <a
-                  href="#aws-ops-agent-blog"
-                  onClick={(event) => event.preventDefault()}
-                  className="inline-flex items-center gap-1.5 text-[14px] font-bold text-[#539fe5] hover:text-[#89c4ff] hover:underline"
-                >
-                  <span>Read the blog</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              </div>
             </div>
 
             {/* Colourful geometric patterned artwork strip */}
@@ -290,32 +498,12 @@ export default function LoginPage() {
       {/* AWS Sign-In Page Footer */}
       <footer className="mx-auto w-full max-w-[1040px] border-t border-[#eaeded] bg-white px-6 py-5 text-[12px] text-[#545b64]">
         <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-          <div className="flex flex-wrap items-center gap-4">
-            <a
-              href="#privacy"
-              onClick={(event) => event.preventDefault()}
-              className="text-[#0972d3] hover:underline"
-            >
-              Privacy
-            </a>
-            <a
-              href="#terms"
-              onClick={(event) => event.preventDefault()}
-              className="text-[#0972d3] hover:underline"
-            >
-              Terms
-            </a>
-            <a
-              href="#cookie-preferences"
-              onClick={(event) => event.preventDefault()}
-              className="text-[#0972d3] hover:underline"
-            >
-              Cookie preferences
-            </a>
-          </div>
           <p className="text-[#545b64]">
-            &copy; 2026, Amazon Web Services, Inc. or its affiliates. All rights
-            reserved.
+            Local Route 53 Clone &middot; Mock Authentication (SQLite HttpOnly
+            Session)
+          </p>
+          <p className="text-[#545b64]">
+            &copy; 2026 AWS Route 53 Clone Assignment
           </p>
         </div>
       </footer>

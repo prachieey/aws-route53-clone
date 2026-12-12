@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Menu, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/focus-trap";
 import {
   CONSOLE_NAV_ITEMS,
@@ -39,6 +39,9 @@ export function ConsoleSidebar({
 }: ConsoleSidebarProps) {
   const pathname = usePathname();
   const mobileDrawerRef = useRef<HTMLElement>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<
+    Record<string, boolean>
+  >({});
 
   useFocusTrap(mobileDrawerRef, isMobileOpen, onCloseMobile);
 
@@ -46,47 +49,77 @@ export function ConsoleSidebar({
     CONSOLE_NAV_ITEMS.map((item) => [item.id, item])
   );
 
+  const toggleGroup = (heading: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [heading]: !prev[heading] }));
+  };
+
   const renderNavSections = (onItemClick?: () => void) => (
     <div className="py-2">
       {SIDEBAR_GROUPS.map((group, groupIndex) => {
         const groupItems = group.itemIds
           .map((id) => itemsById.get(id))
           .filter((item): item is ConsoleNavItem => Boolean(item));
+        const isGroupCollapsed = group.heading
+          ? Boolean(collapsedGroups[group.heading])
+          : false;
 
         return (
           <div key={group.heading ?? `group-${groupIndex}`}>
             {groupIndex > 0 ? (
-              <div className="mx-5 my-3 border-t border-[#e9ebed]" />
+              <div className="mx-5 my-2.5 border-t border-[#e9ebed]" />
             ) : null}
 
             {group.heading ? (
-              <p className="px-5 pt-0.5 pb-1.5 text-[12px] leading-4 font-bold text-[#414d5c]">
-                {group.heading}
-              </p>
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.heading!)}
+                aria-expanded={!isGroupCollapsed}
+                className="flex w-full items-center gap-1.5 px-4 py-1 text-left text-[13px] leading-5 font-bold text-[#414d5c] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0972d3]"
+              >
+                {isGroupCollapsed ? (
+                  <ChevronRight
+                    className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <ChevronDown
+                    className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="truncate">{group.heading}</span>
+              </button>
             ) : null}
 
-            <ul className="space-y-0.5" role="list">
-              {groupItems.map((item) => {
-                const active = isNavItemActive(pathname, item.href);
+            {!isGroupCollapsed ? (
+              <ul
+                className={group.heading ? "mt-0.5 space-y-0.5" : "space-y-0.5"}
+                role="list"
+              >
+                {groupItems.map((item) => {
+                  const active = isNavItemActive(pathname, item.href);
 
-                return (
-                  <li key={item.id}>
-                    <Link
-                      href={item.href}
-                      onClick={onItemClick}
-                      aria-current={active ? "page" : undefined}
-                      className={`block border-l-[3px] py-1.5 pr-4 pl-[17px] text-[14px] leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0972d3] ${
-                        active
-                          ? "border-[#0972d3] bg-[#f2f8fd] font-bold text-[#0972d3]"
-                          : "border-transparent font-normal text-[#000716] hover:text-[#0972d3]"
-                      }`}
-                    >
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={item.href}
+                        onClick={onItemClick}
+                        aria-current={active ? "page" : undefined}
+                        className={`block border-l-[3px] py-1.5 pr-4 text-[13px] leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0972d3] ${
+                          group.heading ? "pl-[30px]" : "pl-[17px]"
+                        } ${
+                          active
+                            ? "border-[#0972d3] bg-[#f2f8fd] font-bold text-[#0972d3]"
+                            : "border-transparent font-normal text-[#16191f] hover:bg-[#f2f3f3] hover:text-[#0972d3]"
+                        }`}
+                      >
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
           </div>
         );
       })}
@@ -99,7 +132,7 @@ export function ConsoleSidebar({
       <aside
         aria-label="Route 53 navigation"
         className={`hidden shrink-0 flex-col border-r border-[#d5dbdb] bg-white transition-[width] duration-150 md:flex ${
-          isCollapsed ? "w-10" : "w-60"
+          isCollapsed ? "w-11" : "w-[260px]"
         }`}
       >
         {isCollapsed ? (

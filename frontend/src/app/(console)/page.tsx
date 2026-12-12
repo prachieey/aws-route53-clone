@@ -3,15 +3,19 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ExternalLink } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/layout";
-import { Badge, Button } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { useAuth } from "@/features/auth";
 import {
   formatZoneTypeLabel,
   listHostedZones,
   type HostedZone,
 } from "@/features/hosted-zones";
+import { getHealthChecksSummary } from "@/features/health-checks";
+import { listProfiles } from "@/features/profiles";
+import { listResolverEndpoints, listResolverRules } from "@/features/resolver";
+import { listTrafficPolicies } from "@/features/traffic-policies";
 
 type GetStartedAction = "hosted-zones" | "records" | "health-checks";
 
@@ -34,6 +38,14 @@ export default function DashboardPage() {
   const [zones, setZones] = useState<HostedZone[]>([]);
   const [totalZones, setTotalZones] = useState<number | null>(null);
   const [isLoadingZones, setIsLoadingZones] = useState(true);
+  const [moduleCounts, setModuleCounts] = useState({
+    trafficPolicies: 0,
+    healthChecks: 0,
+    healthyChecks: 0,
+    resolverEndpoints: 0,
+    resolverRules: 0,
+    profiles: 0,
+  });
   const [selectedAction, setSelectedAction] =
     useState<GetStartedAction>("hosted-zones");
 
@@ -41,21 +53,41 @@ export default function DashboardPage() {
     let active = true;
     async function loadSummary() {
       try {
-        const res = await listHostedZones({
-          page: 1,
-          page_size: 50,
-          sort_by: "updated_at",
-          sort_order: "desc",
-        });
+        const [zonesRes, tpRes, hcRes, epRes, ruleRes, profRes] =
+          await Promise.allSettled([
+            listHostedZones({
+              page: 1,
+              page_size: 50,
+              sort_by: "updated_at",
+              sort_order: "desc",
+            }),
+            listTrafficPolicies({ page: 1, page_size: 1 }),
+            getHealthChecksSummary(),
+            listResolverEndpoints({ page: 1, page_size: 1 }),
+            listResolverRules({ page: 1, page_size: 1 }),
+            listProfiles({ page: 1, page_size: 1 }),
+          ]);
         if (!active) {
           return;
         }
-        setZones(res.items);
-        setTotalZones(res.total);
-      } catch {
-        if (active) {
+        if (zonesRes.status === "fulfilled") {
+          setZones(zonesRes.value.items);
+          setTotalZones(zonesRes.value.total);
+        } else {
           setTotalZones(0);
         }
+        setModuleCounts({
+          trafficPolicies:
+            tpRes.status === "fulfilled" ? tpRes.value.total : 0,
+          healthChecks: hcRes.status === "fulfilled" ? hcRes.value.total : 0,
+          healthyChecks:
+            hcRes.status === "fulfilled" ? hcRes.value.healthy : 0,
+          resolverEndpoints:
+            epRes.status === "fulfilled" ? epRes.value.total : 0,
+          resolverRules:
+            ruleRes.status === "fulfilled" ? ruleRes.value.total : 0,
+          profiles: profRes.status === "fulfilled" ? profRes.value.total : 0,
+        });
       } finally {
         if (active) {
           setIsLoadingZones(false);
@@ -82,7 +114,7 @@ export default function DashboardPage() {
       router.push(`/hosted-zones/${encodeURIComponent(firstZone.id)}`);
       return;
     }
-    router.push("/hosted-zones");
+    router.push("/hosted-zones?create=1");
   };
 
   return (
@@ -95,7 +127,7 @@ export default function DashboardPage() {
           <Button
             type="button"
             variant="primary"
-            onClick={() => router.push("/hosted-zones")}
+            onClick={() => router.push("/hosted-zones?create=1")}
           >
             Create hosted zone
           </Button>
@@ -107,9 +139,9 @@ export default function DashboardPage() {
         <div className="space-y-4 lg:col-span-2">
           {/* DNS Management Container */}
           <section className="awsui-container overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eaeded] bg-white px-5 py-3.5">
               <div>
-                <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
+                <h2 className="text-[18px] leading-6 font-bold tracking-[-0.01em] text-[#16191f]">
                   DNS management
                 </h2>
                 <p className="mt-0.5 text-[12px] text-[#545b64]">
@@ -125,38 +157,38 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid grid-cols-2 divide-y divide-[#eaeded] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-              <div className="px-4 py-3">
+              <div className="px-5 py-4">
                 <p className="text-[12px] font-semibold text-[#545b64]">
                   Hosted zones
                 </p>
                 <Link
                   href="/hosted-zones"
-                  className="mt-1 inline-block text-[24px] leading-7 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
+                  className="mt-1 inline-block text-[28px] leading-8 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
                 >
                   {isLoadingZones ? "—" : (totalZones ?? 0)}
                 </Link>
               </div>
-              <div className="px-4 py-3">
+              <div className="px-5 py-4">
                 <p className="text-[12px] font-semibold text-[#545b64]">
                   Public zones
                 </p>
-                <p className="mt-1 text-[24px] leading-7 font-bold tabular-nums text-[#16191f]">
+                <p className="mt-1 text-[28px] leading-8 font-bold tabular-nums text-[#16191f]">
                   {isLoadingZones ? "—" : publicCount}
                 </p>
               </div>
-              <div className="px-4 py-3">
+              <div className="px-5 py-4">
                 <p className="text-[12px] font-semibold text-[#545b64]">
                   Private zones
                 </p>
-                <p className="mt-1 text-[24px] leading-7 font-bold tabular-nums text-[#16191f]">
+                <p className="mt-1 text-[28px] leading-8 font-bold tabular-nums text-[#16191f]">
                   {isLoadingZones ? "—" : privateCount}
                 </p>
               </div>
-              <div className="px-4 py-3">
+              <div className="px-5 py-4">
                 <p className="text-[12px] font-semibold text-[#545b64]">
                   DNS records
                 </p>
-                <p className="mt-1 text-[24px] leading-7 font-bold tabular-nums text-[#16191f]">
+                <p className="mt-1 text-[28px] leading-8 font-bold tabular-nums text-[#16191f]">
                   {isLoadingZones ? "—" : totalRecords}
                 </p>
               </div>
@@ -164,7 +196,7 @@ export default function DashboardPage() {
 
             {/* Recent Hosted Zones */}
             {!isLoadingZones && zones.length > 0 ? (
-              <div className="border-t border-[#eaeded] px-4 py-3">
+              <div className="border-t border-[#eaeded] px-5 py-3.5">
                 <h3 className="mb-2 text-[12px] font-bold tracking-wide text-[#545b64] uppercase">
                   Recently updated hosted zones
                 </h3>
@@ -199,10 +231,79 @@ export default function DashboardPage() {
             ) : null}
           </section>
 
+          {/* Simulated Route 53 Modules Summary */}
+          <section className="awsui-container overflow-hidden">
+            <div className="border-b border-[#eaeded] bg-white px-5 py-3.5">
+              <h2 className="text-[18px] leading-6 font-bold tracking-[-0.01em] text-[#16191f]">
+                Simulated Route 53 modules
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#545b64]">
+                Live counts of your locally persisted simulated Route 53 resources
+              </p>
+            </div>
+            <div className="grid grid-cols-2 divide-y divide-[#eaeded] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="px-5 py-4">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Traffic policies
+                </p>
+                <Link
+                  href="/traffic-policies"
+                  className="mt-1 inline-block text-[24px] leading-8 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
+                >
+                  {isLoadingZones ? "—" : moduleCounts.trafficPolicies}
+                </Link>
+              </div>
+              <div className="px-5 py-4">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Health checks
+                </p>
+                <Link
+                  href="/health-checks"
+                  className="mt-1 inline-block text-[24px] leading-8 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
+                >
+                  {isLoadingZones ? "—" : moduleCounts.healthChecks}
+                </Link>
+                <p className="text-[11px] text-[#545b64]">
+                  {isLoadingZones ? "" : `${moduleCounts.healthyChecks} healthy`}
+                </p>
+              </div>
+              <div className="px-5 py-4">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Resolver
+                </p>
+                <Link
+                  href="/resolver"
+                  className="mt-1 inline-block text-[24px] leading-8 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
+                >
+                  {isLoadingZones
+                    ? "—"
+                    : moduleCounts.resolverEndpoints +
+                      moduleCounts.resolverRules}
+                </Link>
+                <p className="text-[11px] text-[#545b64]">
+                  {isLoadingZones
+                    ? ""
+                    : `${moduleCounts.resolverEndpoints} ep · ${moduleCounts.resolverRules} rules`}
+                </p>
+              </div>
+              <div className="px-5 py-4">
+                <p className="text-[12px] font-semibold text-[#545b64]">
+                  Profiles
+                </p>
+                <Link
+                  href="/profiles"
+                  className="mt-1 inline-block text-[24px] leading-8 font-bold tabular-nums text-[#0972d3] hover:text-[#033160] hover:underline"
+                >
+                  {isLoadingZones ? "—" : moduleCounts.profiles}
+                </Link>
+              </div>
+            </div>
+          </section>
+
           {/* Route 53 Classic "Get Started" Container */}
           <section className="awsui-container overflow-hidden">
-            <div className="border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
-              <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
+            <div className="border-b border-[#eaeded] bg-white px-5 py-3.5">
+              <h2 className="text-[18px] leading-6 font-bold tracking-[-0.01em] text-[#16191f]">
                 Get started
               </h2>
               <p className="mt-0.5 text-[12px] text-[#545b64]">
@@ -210,9 +311,9 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="space-y-2 px-4 py-3.5">
+            <div className="space-y-2.5 px-5 py-4">
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3.5 py-3 transition-colors ${
                   selectedAction === "hosted-zones"
                     ? "border-[#0972d3] bg-[#f2f8fd]"
                     : "border-[#eaeded] bg-white hover:bg-[#fafafa]"
@@ -239,7 +340,7 @@ export default function DashboardPage() {
               </label>
 
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3.5 py-3 transition-colors ${
                   selectedAction === "records"
                     ? "border-[#0972d3] bg-[#f2f8fd]"
                     : "border-[#eaeded] bg-white hover:bg-[#fafafa]"
@@ -265,7 +366,7 @@ export default function DashboardPage() {
               </label>
 
               <label
-                className={`flex cursor-pointer items-start gap-2.5 rounded-[3px] border px-3 py-2.5 transition-colors ${
+                className={`flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3.5 py-3 transition-colors ${
                   selectedAction === "health-checks"
                     ? "border-[#0972d3] bg-[#f2f8fd]"
                     : "border-[#eaeded] bg-white hover:bg-[#fafafa]"
@@ -306,20 +407,20 @@ export default function DashboardPage() {
         {/* Right 1/3 Column: Supported Record Types & Service Details */}
         <div className="space-y-4">
           <section className="awsui-container overflow-hidden">
-            <div className="border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+            <div className="border-b border-[#eaeded] bg-white px-5 py-3.5">
               <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
                 Supported DNS record types
               </h2>
             </div>
-            <div className="divide-y divide-[#eaeded] px-4 py-1">
+            <div className="divide-y divide-[#eaeded] px-5 py-1.5">
               {RECORD_TYPE_SUMMARY.map((item) => (
                 <div
                   key={item.type}
-                  className="flex items-center justify-between py-1.5 text-[12px]"
+                  className="flex items-center justify-between py-2 text-[12px]"
                 >
-                  <Badge variant="neutral" className="font-mono">
+                  <span className="inline-flex min-w-[54px] items-center justify-center rounded-[4px] border border-[#d5dbdb] bg-[#fafafa] px-2 py-0.5 font-mono text-[11px] font-bold text-[#16191f]">
                     {item.type}
-                  </Badge>
+                  </span>
                   <span className="text-[#414d5c]">{item.desc}</span>
                 </div>
               ))}
@@ -327,12 +428,12 @@ export default function DashboardPage() {
           </section>
 
           <section className="awsui-container overflow-hidden">
-            <div className="border-b border-[#eaeded] bg-[#fafafa] px-4 py-3">
+            <div className="border-b border-[#eaeded] bg-white px-5 py-3.5">
               <h2 className="text-[16px] leading-5 font-bold text-[#16191f]">
                 Console status
               </h2>
             </div>
-            <dl className="divide-y divide-[#eaeded] px-4 text-[12px]">
+            <dl className="divide-y divide-[#eaeded] px-5 text-[12px]">
               <div className="py-2.5">
                 <dt className="text-[#545b64]">Signed-in account</dt>
                 <dd className="mt-0.5 font-semibold text-[#16191f]">
@@ -360,7 +461,7 @@ export default function DashboardPage() {
                     className="inline-flex items-center gap-1 font-semibold text-[#0972d3] hover:underline"
                   >
                     <span>Working with hosted zones</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
                   </Link>
                 </dd>
               </div>

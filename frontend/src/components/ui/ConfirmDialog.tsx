@@ -38,7 +38,7 @@ export function ConfirmDialog({
         <>
           <Button
             type="button"
-            variant="secondary"
+            variant="link"
             onClick={onClose}
             disabled={isLoading}
           >

@@ -43,20 +43,26 @@
   --awsui-color-success: #037f0c;
   --awsui-color-warning: #8d6605;
 
-  /* Tight AWS Console Geometry & Subtle Elevation */
-  --awsui-radius-container: 4px;
-  --awsui-radius-button: 3px;
-  --awsui-radius-input: 3px;
-  --awsui-radius-dropdown: 4px;
-  --awsui-radius-alert: 3px;
-  --awsui-shadow-container: 0 1px 1px 0 rgba(0, 28, 36, 0.08);
+  /* Tight AWS Cloudscape Visual Refresh Geometry & Subtle Elevation */
+  --awsui-radius-container: 16px;
+  --awsui-radius-button: 20px;
+  --awsui-radius-input: 8px;
+  --awsui-radius-dropdown: 10px;
+  --awsui-radius-alert: 12px;
+  --awsui-radius-badge: 4px;
+  --awsui-shadow-container: 0 1px 1px 0 rgba(0, 28, 36, 0.08), 0 1px 8px 0 rgba(0, 28, 36, 0.06);
+  --awsui-shadow-dropdown: 0 4px 20px 1px rgba(0, 7, 22, 0.14);
+  --awsui-shadow-modal: 0 8px 32px 0 rgba(0, 7, 22, 0.24);
+  --awsui-header-height: 44px;
+  --awsui-sidebar-width: 260px;
+  --awsui-input-height: 34px;
 }
 
 :root.dark {
   /* AWS Management Console / Cloudscape Dark Mode Tokens */
   --awsui-color-canvas: #0f1b2a;
-  --awsui-color-surface: #192534;
-  --awsui-color-surface-header: #1f2e40;
+  --awsui-color-surface: #161d26;
+  --awsui-color-surface-header: #1b2635;
   --awsui-color-surface-hover: #1e3148;
 
   --awsui-color-border-container: #354150;
@@ -64,7 +70,7 @@
   --awsui-color-border-input: #5f6b7a;
   --awsui-color-border-input-focus: #539fe5;
 
-  --awsui-color-text-primary: #f2f3f3;
+  --awsui-color-text-primary: #fbfbfb;
   --awsui-color-text-secondary: #d1d5db;
   --awsui-color-text-muted: #9ba7b6;
 
@@ -75,7 +81,9 @@
   --awsui-color-success: #29ad32;
   --awsui-color-warning: #f2c94c;
 
-  --awsui-shadow-container: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --awsui-shadow-container: 0 1px 2px 0 rgba(0, 0, 0, 0.45), 0 2px 10px 0 rgba(0, 0, 0, 0.25);
+  --awsui-shadow-dropdown: 0 4px 20px 1px rgba(0, 0, 0, 0.55);
+  --awsui-shadow-modal: 0 8px 32px 0 rgba(0, 0, 0, 0.65);
 }
 
 body {
@@ -92,11 +100,13 @@ pre,
   font-family: var(--console-font-mono);
 }
 
-.awsui-container {
-  background-color: var(--awsui-color-surface);
-  border-radius: var(--awsui-radius-container);
-  border: 1px solid var(--awsui-color-border-container);
-  box-shadow: var(--awsui-shadow-container);
+@layer components {
+  .awsui-container {
+    background-color: var(--awsui-color-surface);
+    border-radius: var(--awsui-radius-container);
+    border: 1px solid var(--awsui-color-border-container);
+    box-shadow: var(--awsui-shadow-container);
+  }
 }
 
 /* AWS Cloudscape Dark Mode surface, text, border, and interactive overrides */
@@ -106,11 +116,11 @@ pre,
 }
 
 .dark .bg-white {
-  background-color: #192534;
+  background-color: #161d26;
 }
 
 .dark .bg-\[\#ffffff\] {
-  background-color: #1f2e40;
+  background-color: #1b2635;
 }
 
 .dark .bg-\[\#f2f3f3\] {
@@ -119,7 +129,7 @@ pre,
 
 .dark .bg-\[\#fafafa\],
 .dark .bg-\[\#f9fafb\] {
-  background-color: #1f2e40;
+  background-color: #1b2635;
 }
 
 .dark .bg-\[\#f2f8fd\],
@@ -135,7 +145,8 @@ pre,
   background-color: #122b18;
 }
 
-.dark .bg-\[\#fffce9\] {
+.dark .bg-\[\#fffce9\],
+.dark .bg-\[\#fffaf0\] {
   background-color: #2d250d;
 }
 
@@ -145,7 +156,7 @@ pre,
 
 .dark .text-\[\#16191f\],
 .dark .text-\[\#000716\] {
-  color: #f2f3f3;
+  color: #fbfbfb;
 }
 
 .dark .text-\[\#414d5c\] {
@@ -181,6 +192,15 @@ pre,
 .dark .border-\[\#eaeded\],
 .dark .border-\[\#e9ebed\] {
   border-color: #2a3644;
+}
+
+.dark .divide-\[\#eaeded\] > :not(:last-child),
+.dark .divide-\[\#e9ebed\] > :not(:last-child) {
+  border-color: #2a3644;
+}
+
+.dark .divide-\[\#d5dbdb\] > :not(:last-child) {
+  border-color: #354150;
 }
 
 .dark .border-\[\#879596\],
@@ -231,13 +251,17 @@ pre,
   border-color: #9ba7b6;
 }
 
+.dark .hover\:border-\[\#033160\]:hover {
+  border-color: #89bdee;
+}
+
 .dark .placeholder\:text-\[\#687078\]::placeholder {
   color: #7d8998;
 }
 
 .dark select option {
-  background-color: #192534;
-  color: #f2f3f3;
+  background-color: #161d26;
+  color: #fbfbfb;
 }
 
 @media (prefers-reduced-motion: reduce) {

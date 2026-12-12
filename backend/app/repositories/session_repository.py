@@ -14,15 +14,25 @@ class SessionRepository:
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def create(self, *, user_id: str, token_hash: str, expires_at: datetime) -> UserSession:
+    def create(
+        self,
+        *,
+        user_id: str,
+        token_hash: str,
+        expires_at: datetime,
+        commit: bool = True,
+    ) -> UserSession:
         user_session = UserSession(
             user_id=user_id,
             token_hash=token_hash,
             expires_at=expires_at,
         )
         self._db.add(user_session)
-        self._db.commit()
-        self._db.refresh(user_session)
+        if commit:
+            self._db.commit()
+            self._db.refresh(user_session)
+        else:
+            self._db.flush()
         return user_session
 
     def get_by_token_hash(self, token_hash: str) -> UserSession | None:
@@ -46,7 +56,8 @@ class SessionRepository:
         self._db.commit()
         return int(result.rowcount or 0)
 
-    def delete_expired(self, now: datetime) -> int:
+    def delete_expired(self, now: datetime, *, commit: bool = True) -> int:
         result = self._db.execute(delete(UserSession).where(UserSession.expires_at <= now))
-        self._db.commit()
+        if commit:
+            self._db.commit()
         return int(result.rowcount or 0)

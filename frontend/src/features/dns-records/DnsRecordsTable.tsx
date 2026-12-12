@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Button, Table, type TableColumn } from "@/components/ui";
+import {
+  Button,
+  Table,
+  type TableColumn,
+  type TableDensity,
+} from "@/components/ui";
 import type { DnsRecord, DnsRecordSortBy, SortOrder } from "./types";
 
 export interface DnsRecordsTableProps {
@@ -11,6 +16,9 @@ export interface DnsRecordsTableProps {
   sortBy: DnsRecordSortBy;
   sortOrder: SortOrder;
   hasActiveFilters: boolean;
+  density?: TableDensity;
+  wrapLines?: boolean;
+  visibleColumns?: readonly string[];
   onToggleRecord: (recordId: string) => void;
   onToggleAllRecords: (checked: boolean) => void;
   onSort: (columnKey: DnsRecordSortBy) => void;
@@ -39,6 +47,9 @@ export function DnsRecordsTable({
   sortBy,
   sortOrder,
   hasActiveFilters,
+  density = "comfortable",
+  wrapLines = true,
+  visibleColumns,
   onToggleRecord,
   onToggleAllRecords,
   onSort,
@@ -64,7 +75,7 @@ export function DnsRecordsTable({
     }
   }, [someVisibleSelected]);
 
-  const columns: TableColumn<DnsRecord>[] = [
+  const allColumns: TableColumn<DnsRecord>[] = [
     {
       key: "select",
       header: (
@@ -95,12 +106,12 @@ export function DnsRecordsTable({
       header: "Record name",
       sortable: true,
       render: (record) => (
-        <div className="min-w-40">
-          <p className="font-mono text-[13px] font-semibold text-[#16191f]">
+        <div className="min-w-36">
+          <p className="font-mono text-[13px] leading-[18px] font-semibold text-[#16191f]">
             {record.name}
           </p>
           {record.comment ? (
-            <p className="mt-0.5 line-clamp-1 text-[12px] text-[#545b64]">
+            <p className="line-clamp-1 text-[11px] leading-4 text-[#545b64]">
               {record.comment}
             </p>
           ) : null}
@@ -177,13 +188,27 @@ export function DnsRecordsTable({
     },
   ];
 
+  const visibleSet = visibleColumns ? new Set(visibleColumns) : null;
+  const columns = visibleSet
+    ? allColumns.filter(
+        (col) =>
+          col.key === "select" ||
+          col.key === "name" ||
+          col.key === "actions" ||
+          visibleSet.has(col.key)
+      )
+    : allColumns;
+
   return (
     <Table<DnsRecord>
       embedded
+      density={density}
+      wrapLines={wrapLines}
       caption="DNS records"
       columns={columns}
       data={records}
       rowKey={(record) => record.id}
+      isRowSelected={(record) => selectedSet.has(record.id)}
       isLoading={isLoading}
       loadingLabel="Loading DNS records..."
       sortBy={sortBy}

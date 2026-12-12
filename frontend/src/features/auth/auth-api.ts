@@ -4,7 +4,17 @@ import type {
   LoginPayload,
   LoginResponse,
   LogoutResponse,
+  RegisterPayload,
 } from "./types";
+
+export async function registerRequest(
+  payload: RegisterPayload
+): Promise<LoginResponse> {
+  return apiRequest<LoginResponse>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
 
 export async function loginRequest(
   payload: LoginPayload

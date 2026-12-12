@@ -130,7 +130,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               role={toast.variant === "error" ? "alert" : "status"}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-[3px] px-4 py-2.5 shadow-md ${style.container}`}
+              className={`pointer-events-auto flex items-start gap-2.5 rounded-[12px] px-4 py-3 shadow-lg ${style.container}`}
             >
               <div className="mt-0.5 shrink-0">{style.icon}</div>
               <div className="min-w-0 flex-1">

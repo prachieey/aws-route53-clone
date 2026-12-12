@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api-client";
 import { ToastProvider } from "@/components/ui";
 import { AuthProvider, type AuthUser } from "@/features/auth";
 import * as authApi from "@/features/auth/auth-api";
+import * as dnsRecordsApi from "@/features/dns-records/dns-records-api";
 import * as zonesApi from "./hosted-zones-api";
 import {
   HostedZoneDetailView,
@@ -423,6 +424,92 @@ describe("HostedZonesView", () => {
       screen.getByRole("button", { name: "Refresh hosted zones" })
     );
     expect(await screen.findByText("No hosted zones yet")).toBeInTheDocument();
+  });
+
+  it("exports selected hosted zone as JSON and BIND via the Export dropdown", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(zonesApi, "listHostedZones").mockResolvedValue(
+      makePage([zoneA, zoneB])
+    );
+    const exportSpy = vi
+      .spyOn(dnsRecordsApi, "exportHostedZone")
+      .mockResolvedValueOnce("example.com.json")
+      .mockResolvedValueOnce("example.com.zone");
+
+    renderWithProviders(<HostedZonesView />);
+    await screen.findByText("example.com");
+
+    const exportTrigger = screen.getByRole("button", {
+      name: "Export selected hosted zone",
+    });
+    expect(exportTrigger).toBeDisabled();
+
+    await user.click(screen.getByRole("radio", { name: "Select example.com" }));
+    expect(exportTrigger).toBeEnabled();
+
+    await user.click(exportTrigger);
+    await user.click(
+      screen.getByRole("menuitem", { name: "Export as JSON (.json)" })
+    );
+    await waitFor(() =>
+      expect(exportSpy).toHaveBeenCalledWith("Z001", "example.com", "json")
+    );
+    expect(await screen.findByText("Hosted zone exported")).toBeInTheDocument();
+
+    await user.click(exportTrigger);
+    await user.click(
+      screen.getByRole("menuitem", { name: "Export as BIND (.zone)" })
+    );
+    await waitFor(() =>
+      expect(exportSpy).toHaveBeenCalledWith("Z001", "example.com", "bind")
+    );
+  });
+
+  it("navigates with pagination page numbers and updates columns/density via Table Preferences", async () => {
+    const user = userEvent.setup();
+    window.localStorage.removeItem("route53_table_prefs_hosted_zones");
+    const listSpy = vi
+      .spyOn(zonesApi, "listHostedZones")
+      .mockResolvedValueOnce(
+        makePage([zoneA], { total: 40, page: 1, page_size: 20, total_pages: 2 })
+      )
+      .mockResolvedValueOnce(
+        makePage([zoneB], { total: 40, page: 2, page_size: 20, total_pages: 2 })
+      )
+      .mockResolvedValueOnce(
+        makePage([zoneA], { total: 40, page: 1, page_size: 10, total_pages: 4 })
+      );
+
+    renderWithProviders(<HostedZonesView />);
+    await screen.findByText("example.com");
+
+    // Click page number 2
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, page_size: 20 })
+      )
+    );
+    expect(await screen.findByText("corp.123")).toBeInTheDocument();
+
+    // Open table preferences, hide Description, switch to Compact & 10 rows
+    await user.click(
+      screen.getByRole("button", { name: "Hosted zones table preferences" })
+    );
+    const prefsDialog = screen.getByRole("dialog", { name: "Preferences" });
+    await user.click(within(prefsDialog).getByLabelText("10 hosted zones"));
+    await user.click(within(prefsDialog).getByLabelText("Compact"));
+    await user.click(within(prefsDialog).getByLabelText("Description"));
+    await user.click(within(prefsDialog).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, page_size: 10 })
+      )
+    );
+    expect(
+      screen.queryByRole("columnheader", { name: "Description" })
+    ).not.toBeInTheDocument();
   });
 });
 

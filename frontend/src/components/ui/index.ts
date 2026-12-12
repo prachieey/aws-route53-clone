@@ -19,8 +19,20 @@ export {
   Table,
   type SortDirection,
   type TableColumn,
+  type TableDensity,
   type TableProps,
 } from "./Table";
+export {
+  TablePagination,
+  type TablePaginationProps,
+} from "./TablePagination";
+export {
+  TablePreferencesModal,
+  usePersistedTablePreferences,
+  type TableColumnPreferenceOption,
+  type TablePreferencesModalProps,
+  type TablePreferencesValue,
+} from "./TablePreferencesModal";
 export { Modal, type ModalProps, type ModalSize } from "./Modal";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";
 export {

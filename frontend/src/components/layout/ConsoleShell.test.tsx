@@ -445,4 +445,46 @@ describe("ConsoleShell & Navigation", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("opens Services menu, Help panel, Shortcuts modal, and toggles theme", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+
+    // Services dropdown
+    const servicesBtn = screen.getByRole("button", { name: /Services/i });
+    await user.click(servicesBtn);
+    expect(
+      screen.getByText("Networking & Content Delivery")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Route 53 — Hosted Zones/i })
+    ).toHaveAttribute("href", "/hosted-zones");
+
+    // Help panel via header button
+    await user.click(screen.getByRole("button", { name: "Toggle help panel" }));
+    expect(screen.getByText("Route 53 Info")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close help panel" }));
+    expect(screen.queryByText("Route 53 Info")).not.toBeInTheDocument();
+
+    // Shortcuts modal via footer button
+    await user.click(screen.getByRole("button", { name: /Shortcuts \(\?\)/i }));
+    expect(
+      screen.getByRole("dialog", { name: /Keyboard shortcuts/i })
+    ).toBeInTheDocument();
+
+    // Global region indicator
+    const globals = screen.getAllByText("Global");
+    expect(globals.length).toBeGreaterThanOrEqual(1);
+  });
 });

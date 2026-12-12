@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
-  ChevronDown,
   HelpCircle,
   Keyboard,
   LayoutGrid,
@@ -14,11 +12,14 @@ import {
   Moon,
   Search,
   Sun,
-  Terminal,
 } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
 import { Dropdown, useToast } from "@/components/ui";
 import { useAuth } from "@/features/auth";
+import {
+  SIGN_IN_CONTEXT_STORAGE_KEY,
+  type SignInContextMeta,
+} from "@/features/auth/LoginForm";
 import { listHostedZones, type HostedZone } from "@/features/hosted-zones";
 import { useTheme } from "@/features/theme";
 import { CONSOLE_NAV_ITEMS } from "./nav-config";
@@ -87,9 +88,30 @@ export function ConsoleHeader({
     useState<ZoneSearchStatus>("idle");
   const [zoneSearchError, setZoneSearchError] = useState<string | null>(null);
   const [searchRetryTick, setSearchRetryTick] = useState(0);
+  const [signInMeta, setSignInMeta] = useState<SignInContextMeta | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const servicesRef = useRef<HTMLDivElement>(null);
   const searchSeqRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(SIGN_IN_CONTEXT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SignInContextMeta>;
+        if (parsed.userType === "root" || parsed.userType === "iam") {
+          setSignInMeta({
+            userType: parsed.userType,
+            accountAlias:
+              typeof parsed.accountAlias === "string"
+                ? parsed.accountAlias
+                : undefined,
+          });
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, [user]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -180,14 +202,14 @@ export function ConsoleHeader({
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-10 items-center justify-between border-b border-[#354150] bg-[#0f141a] px-2.5 text-white sm:px-4">
+    <header className="sticky top-0 z-30 flex h-11 items-center justify-between border-b border-[#2a3644] bg-[#0f141a] px-2.5 text-white sm:px-4">
       {/* Left: Mobile toggle, AWS Logo, Services switcher, Global Search */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="rounded-[4px] p-1 text-[#d1d5db] hover:bg-[#1f2933] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5] md:hidden"
+          className="rounded-[6px] p-1.5 text-[#d1d5db] hover:bg-[#1f2933] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5] md:hidden"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -195,7 +217,7 @@ export function ConsoleHeader({
         <Link
           href="/"
           aria-label="AWS Route 53 Home"
-          className="flex items-center gap-2 rounded-[4px] px-1.5 py-1 hover:bg-[#1f2933] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5]"
+          className="flex items-center gap-2 rounded-[6px] px-1.5 py-1 hover:bg-[#1f2933] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5]"
         >
           <AwsLogoMark />
         </Link>
@@ -206,14 +228,18 @@ export function ConsoleHeader({
             type="button"
             onClick={() => setIsServicesOpen((prev) => !prev)}
             aria-expanded={isServicesOpen}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-[13px] font-bold text-[#f2f3f3] hover:bg-[#1f2933] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5]"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5] ${
+              isServicesOpen
+                ? "bg-[#1f2933] text-white"
+                : "text-[#f2f3f3] hover:bg-[#1f2933] hover:text-white"
+            }`}
           >
             <LayoutGrid className="h-3.5 w-3.5 text-[#d1d5db]" aria-hidden="true" />
             <span>Services</span>
           </button>
 
           {isServicesOpen ? (
-            <div className="absolute top-full left-0 z-40 mt-1.5 w-72 rounded-[8px] border border-[#354150] bg-[#161d26] p-2 text-white shadow-xl">
+            <div className="absolute top-full left-0 z-40 mt-1.5 w-76 rounded-[10px] border border-[#354150] bg-[#161d26] p-2 text-white shadow-xl">
               <p className="px-2.5 py-1.5 text-[11px] font-bold tracking-wider text-[#9ba7b6] uppercase">
                 Networking &amp; Content Delivery
               </p>
@@ -264,15 +290,15 @@ export function ConsoleHeader({
               }}
               placeholder="Search hosted zones or Route 53 features..."
               aria-label="Global console search"
-              className="h-7 w-full rounded-[6px] border border-[#5f6b7a] bg-[#0f141a] pr-3 pl-8 text-[13px] text-white placeholder:italic placeholder:text-[#9ba7b6] focus:border-[#539fe5] focus:bg-[#161d26] focus:outline-none lg:pr-14"
+              className="h-[30px] w-full rounded-[8px] border border-[#5f6b7a] bg-[#0f141a] pr-3 pl-8 text-[13px] text-white placeholder:italic placeholder:text-[#9ba7b6] focus:border-[#539fe5] focus:bg-[#161d26] focus:outline-none lg:pr-14"
             />
-            <span className="pointer-events-none absolute right-2 hidden rounded border border-[#414d5c] px-1 py-0.5 text-[10px] font-medium text-[#9ba7b6] lg:inline-block">
+            <span className="pointer-events-none absolute right-2 hidden rounded-[4px] border border-[#414d5c] px-1.5 py-0.5 text-[10px] font-medium text-[#9ba7b6] lg:inline-block">
               [Alt+S]
             </span>
           </div>
 
           {isSearchOpen ? (
-            <div className="absolute top-full right-0 left-0 z-40 mt-1.5 rounded-[8px] border border-[#354150] bg-[#161d26] py-1.5 text-white shadow-xl">
+            <div className="absolute top-full right-0 left-0 z-40 mt-1.5 rounded-[10px] border border-[#354150] bg-[#161d26] py-1.5 text-white shadow-xl">
               {searchQuery.trim() ? (
                 <div className="border-b border-[#354150] pb-1.5">
                   <p className="px-3 py-1 text-[11px] font-bold tracking-wider text-[#9ba7b6] uppercase">
@@ -312,7 +338,9 @@ export function ConsoleHeader({
                         onClick={() => {
                           setIsSearchOpen(false);
                           setSearchQuery("");
-                          router.push(`/hosted-zones/${zone.id}`);
+                          router.push(
+                            `/hosted-zones/${encodeURIComponent(zone.id)}`
+                          );
                         }}
                         className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[13px] hover:bg-[#232f3e]"
                       >
@@ -393,53 +421,27 @@ export function ConsoleHeader({
           </button>
           <button
             type="button"
-            title="CloudShell"
-            aria-label="CloudShell"
-            onClick={() =>
-              toast.info(
-                "AWS CloudShell",
-                "CloudShell is not enabled in this local Route 53 clone."
-              )
-            }
-            className="hidden rounded-[4px] p-1.5 text-[#d1d5db] hover:bg-[#1f2933] hover:text-white lg:inline-flex"
-          >
-            <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            title="Notifications"
-            aria-label="Console notifications"
-            onClick={() =>
-              toast.info("Notifications", "No active service health alerts.")
-            }
-            className="hidden rounded-[4px] p-1.5 text-[#d1d5db] hover:bg-[#1f2933] hover:text-white lg:inline-flex"
-          >
-            <Bell className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
             title="Help & Documentation"
             aria-label="Toggle help panel"
             onClick={() => onToggleHelpPanel?.()}
-            className="hidden rounded-[4px] p-1.5 text-[#d1d5db] hover:bg-[#1f2933] hover:text-white lg:inline-flex"
+            className="hidden rounded-[4px] p-1.5 text-[#d1d5db] hover:bg-[#1f2933] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#539fe5] lg:inline-flex"
           >
             <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
 
         <span
-          className="hidden items-center gap-1 border-l border-[#354150] px-3 text-[13px] font-bold text-[#f2f3f3] sm:inline-flex"
-          title="Route 53 does not require region selection"
+          className="hidden items-center border-l border-[#354150] px-3 text-[13px] font-bold text-[#f2f3f3] sm:inline-flex"
+          title="Route 53 is a global service and does not require region selection"
         >
           <span>Global</span>
-          <ChevronDown className="h-3 w-3 text-[#9ba7b6]" aria-hidden="true" />
         </span>
 
         {user ? (
           <div className="border-l border-[#354150] pl-2">
             <Dropdown
               triggerAriaLabel="Account menu"
-              triggerClassName="h-7 px-2 text-[13px] text-[#f2f3f3] hover:bg-[#1f2933] hover:text-white rounded-[4px]"
+              triggerClassName="h-8 px-2.5 text-[13px] text-[#f2f3f3] hover:bg-[#1f2933] hover:text-white rounded-[6px]"
               triggerLabel={
                 <span className="max-w-44 truncate font-bold">
                   {user.full_name}
@@ -447,7 +449,14 @@ export function ConsoleHeader({
               }
               header={
                 <div className="min-w-0 space-y-0.5">
-                  <p className="truncate text-[13px] font-bold text-[#000716]">
+                  <p className="text-[11px] font-bold tracking-wider text-[#545b64] uppercase">
+                    {signInMeta?.userType === "iam"
+                      ? signInMeta.accountAlias
+                        ? `IAM user · ${signInMeta.accountAlias}`
+                        : "IAM user"
+                      : "Root user · Local Account"}
+                  </p>
+                  <p className="truncate text-[13px] font-bold text-[#16191f]">
                     {user.full_name}
                   </p>
                   <p className="truncate text-[12px] text-[#414d5c]">

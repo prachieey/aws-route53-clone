@@ -273,6 +273,64 @@ describe("Authentication Flow", () => {
       expect(mockReplace).toHaveBeenCalledWith("/hosted-zones")
     );
   });
+
+  it("enforces 64-char local part and 254-char total email length limits before calling API", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, "getCurrentUser").mockRejectedValue(
+      new ApiError(401, { code: "UNAUTHORIZED", message: "Auth required" })
+    );
+    const loginSpy = vi.spyOn(authApi, "loginRequest").mockResolvedValue({
+      user: sampleUser,
+      expires_at: "2026-01-02T00:00:00Z",
+    });
+
+    render(
+      <AuthProvider>
+        <LoginForm />
+      </AuthProvider>
+    );
+
+    const emailInput = screen.getByLabelText("Email address");
+    const passwordInput = screen.getByLabelText("Password");
+    const submitButton = screen.getByRole("button", { name: "Sign in" });
+
+    // 1) 65-character local part -> rejected before API call
+    const tooLongLocal = `${"a".repeat(65)}@example.com`;
+    await user.type(emailInput, tooLongLocal);
+    await user.type(passwordInput, "ValidPassword!123");
+    await user.click(submitButton);
+
+    expect(
+      await screen.findByText("Enter a valid email address.")
+    ).toBeInTheDocument();
+    expect(loginSpy).not.toHaveBeenCalled();
+
+    // 2) Email > 254 characters (valid 64-char local + valid labels totaling 257 chars) -> rejected before API call
+    const tooLongTotal = `${"a".repeat(64)}@${"b".repeat(62)}.${"c".repeat(62)}.${"d".repeat(62)}.com`;
+    expect(tooLongTotal.length).toBeGreaterThan(254);
+    await user.clear(emailInput);
+    await user.type(emailInput, tooLongTotal);
+    await user.click(submitButton);
+
+    expect(
+      await screen.findByText("Enter a valid email address.")
+    ).toBeInTheDocument();
+    expect(loginSpy).not.toHaveBeenCalled();
+
+    // 3) Valid email within both limits (64-char local part, total <= 254) -> calls API
+    const validBoundaryEmail = `${"a".repeat(64)}@example.com`;
+    expect(validBoundaryEmail.length).toBeLessThanOrEqual(254);
+    await user.clear(emailInput);
+    await user.type(emailInput, validBoundaryEmail);
+    await user.click(submitButton);
+
+    await waitFor(() =>
+      expect(loginSpy).toHaveBeenCalledWith({
+        email: validBoundaryEmail,
+        password: "ValidPassword!123",
+      })
+    );
+  });
 });
 
 interface Deferred<T> {

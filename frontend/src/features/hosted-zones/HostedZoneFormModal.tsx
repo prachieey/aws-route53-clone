@@ -198,7 +198,7 @@ export function HostedZoneFormModal({
         <>
           <Button
             type="button"
-            variant="secondary"
+            variant="link"
             onClick={onClose}
             disabled={isSubmitting}
           >
@@ -220,7 +220,7 @@ export function HostedZoneFormModal({
         {formError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] text-[#16191f]"
+            className="flex items-start gap-2 rounded-[8px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#d13212]"
@@ -303,11 +303,11 @@ export function HostedZoneFormModal({
               }
             }}
             className={[
-              "block w-full rounded-[3px] border bg-white px-2.5 py-1.5 text-[13px] text-[#16191f]",
-              "placeholder:text-[#687078] transition-colors focus:outline-none focus:ring-1 focus:ring-offset-0",
+              "block w-full rounded-[8px] border bg-white px-3 py-2 text-[13px] text-[#16191f]",
+              "placeholder:text-[#687078] transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0",
               fieldErrors.comment
-                ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]"
-                : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]",
+                ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]/25"
+                : "border-[#879596] focus:border-[#0972d3] focus:ring-[#0972d3]/25",
               "disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]",
             ].join(" ")}
           />

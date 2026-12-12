@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -23,9 +24,52 @@ class AuthService:
     """Business logic for credential verification and server-side session lifecycle."""
 
     def __init__(self, db: Session, settings: Settings) -> None:
+        self._db = db
         self._users = UserRepository(db)
         self._sessions = SessionRepository(db)
         self._settings = settings
+
+    def register(
+        self,
+        *,
+        email: str,
+        full_name: str,
+        password: str,
+    ) -> tuple[User, str, datetime]:
+        password_hash = hash_password(password, iterations=self._settings.pbkdf2_iterations)
+        now = utc_now()
+        raw_token = generate_session_token()
+        token_hash = hash_session_token(raw_token)
+        expires_at = now + timedelta(hours=self._settings.session_ttl_hours)
+
+        try:
+            user = self._users.create(
+                email=email,
+                full_name=full_name,
+                password_hash=password_hash,
+                commit=False,
+            )
+            self._sessions.delete_expired(now, commit=False)
+            self._sessions.create(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+                commit=False,
+            )
+            self._db.commit()
+            self._db.refresh(user)
+        except IntegrityError as exc:
+            self._db.rollback()
+            raise AppError(
+                code="EMAIL_ALREADY_REGISTERED",
+                message="An account with this email already exists.",
+                status_code=409,
+            ) from exc
+        except Exception:
+            self._db.rollback()
+            raise
+
+        return user, raw_token, expires_at
 
     def login(self, *, email: str, password: str) -> tuple[User, str, datetime]:
         target_iterations = self._settings.pbkdf2_iterations

@@ -594,3 +594,53 @@ def test_inactive_user_session_is_rejected_and_invalidated(
     me_after_reactivate = client.get("/api/v1/auth/me")
     assert me_after_reactivate.status_code == 401
     assert me_after_reactivate.json()["code"] == "UNAUTHORIZED"
+
+
+def test_multi_session_slots_isolate_httponly_cookies_and_logout(
+    client: TestClient,
+    test_settings: Settings,
+) -> None:
+    """Two tab session slots maintain independent HttpOnly cookies and SQLite sessions."""
+    slot_a = {"X-Session-Slot": "t_alpha1234"}
+    slot_b = {"X-Session-Slot": "t_beta5678"}
+
+    # Tab A logs in under slot A
+    login_a = client.post(
+        "/api/v1/auth/login",
+        headers=slot_a,
+        json={"email": "demo@route53.local", "password": test_settings.demo_user_password},
+    )
+    assert login_a.status_code == 200
+    set_cookie_a = login_a.headers.get("set-cookie", "")
+    assert f"{test_settings.session_cookie_name}_t_alpha1234=" in set_cookie_a
+    assert "httponly" in set_cookie_a.lower()
+    assert "samesite=lax" in set_cookie_a.lower()
+
+    # Tab B (different slot) is NOT authenticated by Tab A's cookie
+    me_b_before = client.get("/api/v1/auth/me", headers=slot_b)
+    assert me_b_before.status_code == 401
+
+    # Tab B logs in under slot B
+    login_b = client.post(
+        "/api/v1/auth/login",
+        headers=slot_b,
+        json={"email": "demo@route53.local", "password": test_settings.demo_user_password},
+    )
+    assert login_b.status_code == 200
+    assert f"{test_settings.session_cookie_name}_t_beta5678=" in login_b.headers.get(
+        "set-cookie", ""
+    )
+
+    # Both Tab A and Tab B are independently authenticated
+    assert client.get("/api/v1/auth/me", headers=slot_a).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=slot_b).status_code == 200
+
+    # Logging out Tab B revokes ONLY Tab B; Tab A remains authenticated
+    logout_b = client.post("/api/v1/auth/logout", headers=slot_b)
+    assert logout_b.status_code == 200
+    assert client.get("/api/v1/auth/me", headers=slot_b).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=slot_a).status_code == 200
+
+    # Malformed slot header safely falls back to the default session cookie (unauthenticated here)
+    bad_slot_resp = client.get("/api/v1/auth/me", headers={"X-Session-Slot": "../evil;path=/"})
+    assert bad_slot_resp.status_code == 401

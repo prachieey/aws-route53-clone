@@ -37,7 +37,7 @@ export function KeyboardShortcutsModal({
           return (
             <div
               key={category}
-              className="rounded-[4px] border border-[#eaeded] bg-[#fafafa] p-3.5"
+              className="rounded-[10px] border border-[#eaeded] bg-[#fafafa] p-4"
             >
               <h3 className="mb-2.5 text-[12px] font-bold tracking-wide text-[#545b64] uppercase">
                 {category}

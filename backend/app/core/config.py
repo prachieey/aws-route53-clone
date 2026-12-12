@@ -40,6 +40,7 @@ class Settings(BaseSettings):
         le=MAX_PBKDF2_ITERATIONS,
     )
 
+    seed_demo_account: bool = Field(default=True)
     demo_user_email: str = Field(default="admin@route53.local")
     demo_user_password: str = Field(default="")
     demo_user_name: str = Field(default="Route 53 Admin")

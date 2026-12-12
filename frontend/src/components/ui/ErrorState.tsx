@@ -20,7 +20,7 @@ export function ErrorState({
     <div
       role="alert"
       className={[
-        "flex flex-col gap-3 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] px-4 py-3 text-[13px] text-[#16191f] sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 rounded-[12px] border border-[#d13212] bg-[#fdf3f1] px-4 py-3 text-[13px] text-[#16191f] sm:flex-row sm:items-center sm:justify-between",
         className,
       ]
         .filter(Boolean)

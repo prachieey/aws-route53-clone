@@ -5,6 +5,7 @@ export interface EmptyStateProps {
   description: string;
   icon?: ReactNode;
   action?: ReactNode;
+  embedded?: boolean;
   className?: string;
 }
 
@@ -13,12 +14,14 @@ export function EmptyState({
   description,
   icon,
   action,
+  embedded = false,
   className = "",
 }: EmptyStateProps) {
   return (
     <div
       className={[
-        "awsui-container flex flex-col items-center justify-center px-6 py-12 text-center",
+        embedded ? "bg-white" : "awsui-container",
+        "flex flex-col items-center justify-center px-6 py-12 text-center",
         className,
       ]
         .filter(Boolean)

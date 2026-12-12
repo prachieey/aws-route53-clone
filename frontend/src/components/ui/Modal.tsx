@@ -63,20 +63,20 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`w-full ${sizeClasses[size]} rounded-[4px] border border-[#d5dbdb] bg-white shadow-lg focus:outline-none`}
+        className={`flex max-h-[90vh] w-full flex-col overflow-hidden ${sizeClasses[size]} rounded-[12px] border border-[#d5dbdb] bg-white shadow-[0_8px_32px_0_rgba(0,7,22,0.24)] focus:outline-none`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[#eaeded] bg-[#fafafa] px-5 py-3.5">
-          <div>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[#eaeded] bg-white px-6 py-4">
+          <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-[18px] leading-6 font-bold text-[#16191f]"
+              className="text-[18px] leading-6 font-bold tracking-[-0.01em] text-[#16191f]"
             >
               {title}
             </h2>
             {description ? (
               <p
                 id={descriptionId}
-                className="mt-0.5 text-[12px] leading-4 text-[#545b64]"
+                className="mt-1 text-[13px] leading-5 text-[#545b64]"
               >
                 {description}
               </p>
@@ -87,17 +87,17 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="rounded-[2px] p-1 text-[#545b64] hover:bg-[#eaeded] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+              className="rounded-[8px] p-1.5 text-[#545b64] hover:bg-[#eaeded] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
-        <div className="px-5 py-4 text-[13px] leading-5 text-[#16191f]">
+        <div className="flex-1 overflow-y-auto px-6 py-4 text-[13px] leading-5 text-[#16191f]">
           {children}
         </div>
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t border-[#eaeded] bg-[#fafafa] px-5 py-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#eaeded] bg-white px-6 py-3">
             {footer}
           </div>
         ) : null}

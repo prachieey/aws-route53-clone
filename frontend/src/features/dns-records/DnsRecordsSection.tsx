@@ -1,14 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, RefreshCw, Search, Upload, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  RefreshCw,
+  Search,
+  Settings,
+  Upload,
+  X,
+} from "lucide-react";
 import { ApiError } from "@/lib/api-client";
+import { OPEN_HELP_PANEL_EVENT } from "@/components/layout/ConsoleShell";
 import {
   Button,
   ConfirmDialog,
   ErrorState,
   Select,
+  TablePreferencesModal,
+  usePersistedTablePreferences,
   useToast,
+  type TableColumnPreferenceOption,
+  type TablePreferencesValue,
 } from "@/components/ui";
 import { useAuth } from "@/features/auth";
 import type { HostedZone } from "@/features/hosted-zones";
@@ -48,12 +62,47 @@ const RECORD_TYPE_FILTER_OPTIONS = [
 
 const SEARCH_DEBOUNCE_MS = 250;
 
+const RECORD_COLUMN_PREF_OPTIONS: readonly TableColumnPreferenceOption[] = [
+  { key: "name", label: "Record name", alwaysVisible: true },
+  { key: "record_type", label: "Type" },
+  { key: "routing_policy", label: "Routing policy" },
+  { key: "values", label: "Value / Route traffic to" },
+  { key: "ttl", label: "TTL (seconds)" },
+];
+
+const DEFAULT_VISIBLE_RECORD_COLUMNS = [
+  "name",
+  "record_type",
+  "routing_policy",
+  "values",
+  "ttl",
+] as const;
+
+const DNS_RECORDS_PREFS_STORAGE_KEY = "route53_table_prefs_dns_records";
+
+const DEFAULT_DNS_RECORD_PREFS: TablePreferencesValue = {
+  pageSize: 20,
+  density: "comfortable",
+  wrapLines: true,
+  visibleColumns: DEFAULT_VISIBLE_RECORD_COLUMNS,
+};
+
 export function DnsRecordsSection({
   zone,
   onRecordCountChange,
 }: DnsRecordsSectionProps) {
   const { refreshSession } = useAuth();
   const toast = useToast();
+
+  const { preferences, setPreferences } = usePersistedTablePreferences(
+    DNS_RECORDS_PREFS_STORAGE_KEY,
+    DEFAULT_DNS_RECORD_PREFS,
+    DEFAULT_VISIBLE_RECORD_COLUMNS
+  );
+  const pageSize = preferences.pageSize;
+  const tableDensity = preferences.density;
+  const wrapLines = preferences.wrapLines;
+  const visibleColumns = preferences.visibleColumns;
 
   const [records, setRecords] = useState<DnsRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -70,7 +119,6 @@ export function DnsRecordsSection({
   const [sortBy, setSortBy] = useState<DnsRecordSortBy>("name");
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
 
   const [formModalState, setFormModalState] = useState<{
     isOpen: boolean;
@@ -84,6 +132,7 @@ export function DnsRecordsSection({
   const [recordToDelete, setRecordToDelete] = useState<DnsRecord | null>(null);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
 
   const requestSeqRef = useRef(0);
   const isMountedRef = useRef(true);
@@ -452,24 +501,34 @@ export function DnsRecordsSection({
   };
 
   const hasActiveFilters = Boolean(debouncedSearch || recordTypeFilter);
-  const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const endItem = Math.min(page * pageSize, total);
+  const effectiveTotalPages = Math.max(1, totalPages);
 
   return (
     <section aria-label="Records" className="awsui-container overflow-hidden">
       {/* AWS Route 53 Hosted Zone Tabs Bar */}
-      <div className="flex items-center gap-6 border-b border-[#eaeded] bg-white px-4 pt-2">
-        <span className="border-b-2 border-[#0972d3] pb-2 text-[13px] font-bold text-[#0972d3]">
+      <div className="flex items-center gap-6 border-b border-[#eaeded] bg-white px-5 pt-2.5">
+        <span className="border-b-2 border-[#0972d3] pb-2.5 text-[13px] font-bold text-[#0972d3]">
           Records
         </span>
       </div>
 
-      {/* AWS Table Header & Contextual Action Toolbar */}
-      <div className="flex flex-col gap-3 border-b border-[#eaeded] bg-[#fafafa] px-4 py-3.5 xl:flex-row xl:items-start xl:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-[18px] leading-6 font-bold tracking-[-0.01em] text-[#16191f]">
-            Records ({zone.record_count})
-          </h2>
+      {/* Seamless Cloudscape Table Header & Contextual Action Toolbar */}
+      <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0 max-w-[460px]">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h2 className="text-[18px] leading-6 font-bold tracking-[-0.015em] text-[#16191f]">
+              Records ({zone.record_count})
+            </h2>
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent(OPEN_HELP_PANEL_EVENT))
+              }
+              className="text-[12px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+            >
+              Info
+            </button>
+          </div>
           <p className="mt-1 text-[13px] leading-5 text-[#545b64]">
             Manage DNS resource record sets for{" "}
             <span className="font-mono font-semibold text-[#16191f]">
@@ -479,18 +538,18 @@ export function DnsRecordsSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="secondary"
             size="md"
+            className="px-2.5"
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             disabled={isLoading}
             aria-label="Refresh DNS records"
+            title="Refresh DNS records"
             onClick={() => void fetchRecords()}
-          >
-            Refresh
-          </Button>
+          />
           <Button
             type="button"
             variant="secondary"
@@ -590,15 +649,15 @@ export function DnsRecordsSection({
         </div>
       ) : null}
 
-      {/* Compact Inline Search & Record Type Filter Strip */}
-      <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Compact Inline Search, Record Type Filter + Top-Right Pagination & Preferences Gear */}
+      <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-[440px]">
             <label htmlFor="dns-records-search" className="sr-only">
               Find records
             </label>
             <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#545b64]"
+              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#545b64]"
               aria-hidden="true"
             />
             <input
@@ -610,7 +669,7 @@ export function DnsRecordsSection({
                 setSearchInput(event.target.value);
                 setPage(1);
               }}
-              className="block h-[32px] w-full rounded-[3px] border border-[#879596] bg-white py-1 pr-8 pl-8 text-[13px] text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-1 focus:ring-[#0972d3]"
+              className="block h-[32px] w-full rounded-[8px] border border-[#879596] bg-white py-1 pr-8 pl-9 text-[13px] text-[#16191f] placeholder:italic placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25"
             />
             {searchInput ? (
               <button
@@ -667,13 +726,50 @@ export function DnsRecordsSection({
           ) : null}
         </div>
 
-        {!isLoading && total > 0 ? (
-          <div className="flex items-center gap-2 text-[12px] text-[#545b64]">
-            <span className="tabular-nums">
-              {startItem}&ndash;{endItem} of {total}
-            </span>
-          </div>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2 self-end lg:self-center">
+          {!isLoading && total > 0 ? (
+            <div className="flex items-center gap-1 text-[13px] text-[#414d5c]">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+                aria-label="Previous records page (top)"
+                className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <span className="min-w-[20px] text-center font-bold tabular-nums text-[#16191f]">
+                {page}
+              </span>
+              {effectiveTotalPages > 1 ? (
+                <span className="text-[12px] text-[#545b64]">
+                  / {effectiveTotalPages}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                disabled={page >= effectiveTotalPages}
+                onClick={() => setPage(page + 1)}
+                aria-label="Next records page (top)"
+                className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+
+          <div className="h-4 w-px bg-[#d5dbdb]" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={() => setIsPreferencesOpen(true)}
+            aria-label="DNS records table preferences"
+            title="Preferences"
+            className="rounded-[6px] p-1.5 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {errorMessage ? (
@@ -693,6 +789,9 @@ export function DnsRecordsSection({
             sortBy={sortBy}
             sortOrder={sortOrder}
             hasActiveFilters={hasActiveFilters}
+            density={tableDensity}
+            wrapLines={wrapLines}
+            visibleColumns={visibleColumns}
             onToggleRecord={handleToggleRecord}
             onToggleAllRecords={handleToggleAllRecords}
             onSort={handleSort}
@@ -715,7 +814,7 @@ export function DnsRecordsSection({
               isLoading={isLoading}
               onPageChange={(nextPage) => setPage(nextPage)}
               onPageSizeChange={(nextSize) => {
-                setPageSize(nextSize);
+                setPreferences({ ...preferences, pageSize: nextSize });
                 setPage(1);
               }}
             />
@@ -745,6 +844,22 @@ export function DnsRecordsSection({
         onClose={() => setIsImportOpen(false)}
         onImported={handleBindImported}
         onUnauthorized={() => void refreshSession()}
+      />
+
+      <TablePreferencesModal
+        isOpen={isPreferencesOpen}
+        onClose={() => setIsPreferencesOpen(false)}
+        title="Preferences"
+        resourceLabel="records"
+        columnOptions={RECORD_COLUMN_PREF_OPTIONS}
+        value={preferences}
+        defaultValue={DEFAULT_DNS_RECORD_PREFS}
+        onConfirm={(next) => {
+          if (next.pageSize !== pageSize) {
+            setPage(1);
+          }
+          setPreferences(next);
+        }}
       />
 
       <ConfirmDialog
@@ -795,7 +910,7 @@ export function DnsRecordsSection({
               <span className="font-mono font-bold">{zone.name}</span>? This
               action cannot be undone.
             </p>
-            <ul className="max-h-40 space-y-1 overflow-y-auto rounded-[3px] border border-[#eaeded] bg-[#fafafa] p-2.5 font-mono text-[12px] text-[#16191f]">
+            <ul className="max-h-40 space-y-1 overflow-y-auto rounded-[8px] border border-[#eaeded] bg-[#fafafa] p-3 font-mono text-[12px] text-[#16191f]">
               {selectedRecords.slice(0, 10).map((rec) => (
                 <li key={rec.id} className="flex items-center justify-between">
                   <span className="truncate">{rec.name}</span>

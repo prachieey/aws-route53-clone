@@ -255,7 +255,7 @@ export function Dropdown({
           role="menu"
           tabIndex={-1}
           onKeyDown={handleMenuKeyDown}
-          className={`absolute z-40 mt-1.5 min-w-56 rounded-[8px] border border-[#d5dbdb] bg-white py-1 shadow-[0_4px_20px_1px_rgba(0,7,22,0.16)] focus:outline-none ${
+          className={`absolute z-40 mt-1.5 min-w-56 rounded-[10px] border border-[#d5dbdb] bg-white py-1 shadow-[0_4px_20px_1px_rgba(0,7,22,0.16)] focus:outline-none ${
             align === "right" ? "right-0" : "left-0"
           }`}
         >

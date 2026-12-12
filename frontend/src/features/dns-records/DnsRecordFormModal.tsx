@@ -35,9 +35,21 @@ export interface DnsRecordFormModalProps {
   onUnauthorized?: () => void;
 }
 
+const RECORD_TYPE_DESCRIPTIONS: Record<DnsRecordType, string> = {
+  A: "A – Routes traffic to an IPv4 address and some AWS resources",
+  AAAA: "AAAA – Routes traffic to an IPv6 address and some AWS resources",
+  CNAME: "CNAME – Routes traffic to another domain name",
+  TXT: "TXT – Used to verify email senders and for application-specific values",
+  MX: "MX – Specifies mail servers",
+  NS: "NS – Name servers for a hosted zone",
+  PTR: "PTR – Maps an IP address to a domain name",
+  SRV: "SRV – Application-specific values that identify servers",
+  CAA: "CAA – Restricts CAs that can create SSL/TLS certificates",
+};
+
 const RECORD_TYPE_OPTIONS = SUPPORTED_DNS_RECORD_TYPES.map((type) => ({
   value: type,
-  label: type,
+  label: RECORD_TYPE_DESCRIPTIONS[type],
 }));
 
 interface FieldErrors {
@@ -251,7 +263,7 @@ export function DnsRecordFormModal({
         <>
           <Button
             type="button"
-            variant="secondary"
+            variant="link"
             onClick={onClose}
             disabled={isSubmitting}
           >
@@ -272,12 +284,12 @@ export function DnsRecordFormModal({
         id={formId}
         onSubmit={handleSubmit}
         noValidate
-        className="max-h-[70vh] space-y-4 overflow-y-auto pr-1"
+        className="space-y-4"
       >
         {formError ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[3px] border border-[#d13212] bg-[#fdf3f1] p-2.5 text-[12px] text-[#16191f]"
+            className="flex items-start gap-2 rounded-[8px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]"
           >
             <AlertCircle
               className="mt-0.5 h-4 w-4 shrink-0 text-[#d13212]"
@@ -287,22 +299,22 @@ export function DnsRecordFormModal({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="sm:col-span-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
             <Input
               label="Record name"
               name="record_name"
-              placeholder={`@ or subdomain (e.g., www)`}
-              helperText={`Leave blank or enter "@" for zone apex (${zoneName}), or enter a subdomain / full FQDN in ${zoneName}.`}
+              placeholder="e.g., www (or @)"
+              helperText={`Leave blank or enter "@" for zone apex (${zoneName}), or enter a subdomain / full FQDN.`}
               value={nameInput}
               disabled={isSubmitting}
               error={fieldErrors.name}
               rightAdornment={
-                <span className="max-w-32 truncate text-xs font-mono text-[#545b64]">
+                <span className="max-w-36 truncate border-l border-[#d5dbdb] pl-2 font-mono text-[12px] text-[#545b64]">
                   .{zoneName}
                 </span>
               }
-              className="pr-36"
+              className="pr-40"
               onChange={(event) => {
                 setNameInput(event.target.value);
                 if (fieldErrors.name) {
@@ -322,34 +334,6 @@ export function DnsRecordFormModal({
             onChange={(event) =>
               handleRecordTypeChange(event.target.value as DnsRecordType)
             }
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Input
-            label="TTL (seconds)"
-            name="ttl"
-            required
-            inputMode="numeric"
-            placeholder="300"
-            helperText="Integer between 0 and 2147483647 (default 300)."
-            value={ttlInput}
-            disabled={isSubmitting}
-            error={fieldErrors.ttl}
-            onChange={(event) => {
-              setTtlInput(event.target.value);
-              if (fieldErrors.ttl) {
-                setFieldErrors((prev) => ({ ...prev, ttl: undefined }));
-              }
-            }}
-          />
-
-          <Input
-            label="Routing policy"
-            name="routing_policy"
-            value="Simple routing"
-            disabled
-            helperText="Simple routing is used for all records in this console."
           />
         </div>
 
@@ -377,6 +361,34 @@ export function DnsRecordFormModal({
           }
         />
 
+        <div className="grid grid-cols-1 gap-4 border-t border-[#eaeded] pt-4 sm:grid-cols-2">
+          <Input
+            label="TTL (seconds)"
+            name="ttl"
+            required
+            inputMode="numeric"
+            placeholder="300"
+            helperText="Time to live in seconds (0 to 2147483647; default 300)."
+            value={ttlInput}
+            disabled={isSubmitting}
+            error={fieldErrors.ttl}
+            onChange={(event) => {
+              setTtlInput(event.target.value);
+              if (fieldErrors.ttl) {
+                setFieldErrors((prev) => ({ ...prev, ttl: undefined }));
+              }
+            }}
+          />
+
+          <Input
+            label="Routing policy"
+            name="routing_policy"
+            value="Simple routing"
+            disabled
+            helperText="Simple routing is used for all records in this console."
+          />
+        </div>
+
         <div className="flex flex-col gap-1">
           <label
             htmlFor={commentId}
@@ -398,7 +410,7 @@ export function DnsRecordFormModal({
                 setFieldErrors((prev) => ({ ...prev, comment: undefined }));
               }
             }}
-            className="block w-full rounded-[3px] border border-[#879596] bg-white px-2.5 py-1.5 text-[13px] text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-1 focus:ring-[#0972d3] disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]"
+            className="block w-full rounded-[8px] border border-[#879596] bg-white px-3 py-2 text-[13px] text-[#16191f] placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25 disabled:cursor-not-allowed disabled:border-[#d5dbdb] disabled:bg-[#f2f3f3] disabled:text-[#545b64]"
           />
           {fieldErrors.comment ? (
             <p role="alert" className="text-[12px] font-medium text-[#d13212]">
