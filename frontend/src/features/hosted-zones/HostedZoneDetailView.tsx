@@ -3,19 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Database, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { ApiError } from "@/lib/api-client";
 import { PageHeader } from "@/components/layout";
 import {
   Badge,
   Button,
   ConfirmDialog,
-  EmptyState,
   ErrorState,
   LoadingState,
   useToast,
 } from "@/components/ui";
 import { useAuth } from "@/features/auth";
+import { DnsRecordsSection } from "@/features/dns-records";
 import { deleteHostedZone, getHostedZone } from "./hosted-zones-api";
 import { HostedZoneFormModal } from "./HostedZoneFormModal";
 import {
@@ -114,6 +114,20 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
   const isCurrentRouteLoaded = loadedZoneId === zoneId;
   const activeZone =
     isCurrentRouteLoaded && zone && zone.id === zoneId ? zone : null;
+
+  const handleRecordCountChange = useCallback(
+    (targetZoneId: string, delta: number) => {
+      if (!isMountedRef.current || activeZoneIdRef.current !== targetZoneId) {
+        return;
+      }
+      setZone((prev) =>
+        prev && prev.id === targetZoneId
+          ? { ...prev, record_count: Math.max(0, prev.record_count + delta) }
+          : prev
+      );
+    },
+    []
+  );
 
   const handleEditSuccess = useCallback(
     (updated: HostedZone) => {
@@ -342,20 +356,12 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
         </dl>
       </section>
 
-      {/* DNS Records Section Placeholder (next milestone) */}
-      <section aria-label="Records">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[#16191f]">
-            Records ({activeZone.record_count})
-          </h2>
-          <Badge variant="neutral">Milestone 7</Badge>
-        </div>
-        <EmptyState
-          icon={<Database className="h-5 w-5" />}
-          title="DNS record management UI coming in the next milestone"
-          description={`This hosted zone currently has ${formatRecordCountLabel(activeZone.record_count)}. Editing zone metadata preserves all existing DNS records.`}
-        />
-      </section>
+      {/* DNS Records Section */}
+      <DnsRecordsSection
+        key={`records-${activeZone.id}`}
+        zone={activeZone}
+        onRecordCountChange={handleRecordCountChange}
+      />
 
       <div>
         <Link
@@ -368,7 +374,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
       </div>
 
       <HostedZoneFormModal
-        key={activeZone.id}
+        key={`edit-modal-${activeZone.id}`}
         isOpen={isEditOpen}
         mode="edit"
         initialZone={activeZone}
