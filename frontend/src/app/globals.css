@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+:root {
+  --console-header-bg: #232f3e;
+  --console-accent: #ff9900;
+  --console-surface: #ffffff;
+  --console-canvas: #f2f3f3;
+  --console-border: #d5dbdb;
+  --console-text: #16191f;
+  --console-muted: #545b64;
+}
+
+body {
+  background-color: var(--console-canvas);
+  color: var(--console-text);
+}
