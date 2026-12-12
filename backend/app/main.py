@@ -12,7 +12,12 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
+from app.db import models as _models  # noqa: F401
 from app.db.database import Base, create_db_engine, create_session_factory
+from app.db.migrations import migrate_sqlite_schema
+from app.db.models import utc_now
+from app.db.seed import seed_demo_user
+from app.repositories.session_repository import SessionRepository
 from app.schemas.common import ErrorResponse
 
 
@@ -25,12 +30,22 @@ def _sanitize_validation_errors(errors: list[dict[str, Any]]) -> list[dict[str, 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
+    cors_origins = resolved_settings.cors_origin_list
+    if not cors_origins or any("*" in origin for origin in cors_origins):
+        raise ValueError(
+            "Wildcard or empty CORS_ORIGINS is not permitted when credentialed CORS is enabled."
+        )
+
     engine = create_db_engine(resolved_settings.database_url)
     session_factory = create_session_factory(engine)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         Base.metadata.create_all(bind=engine)
+        migrate_sqlite_schema(engine)
+        with session_factory() as db:
+            seed_demo_user(db, resolved_settings)
+            SessionRepository(db).delete_expired(utc_now())
         yield
         engine.dispose()
 

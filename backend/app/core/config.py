@@ -3,8 +3,14 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.core.security import (
+    DEFAULT_PBKDF2_ITERATIONS,
+    MAX_PBKDF2_ITERATIONS,
+    MIN_PBKDF2_ITERATIONS,
+)
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
@@ -28,14 +34,38 @@ class Settings(BaseSettings):
     session_cookie_name: str = Field(default="route53_session")
     session_ttl_hours: int = Field(default=24, ge=1, le=720)
     cookie_secure: bool = Field(default=False)
+    pbkdf2_iterations: int = Field(
+        default=DEFAULT_PBKDF2_ITERATIONS,
+        ge=MIN_PBKDF2_ITERATIONS,
+        le=MAX_PBKDF2_ITERATIONS,
+    )
 
     demo_user_email: str = Field(default="admin@route53.local")
     demo_user_password: str = Field(default="")
     demo_user_name: str = Field(default="Route 53 Admin")
 
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_cors_origins(cls, value: str) -> str:
+        origins = [origin.strip() for origin in value.split(",") if origin.strip()]
+        if not origins:
+            raise ValueError("CORS_ORIGINS must specify at least one explicit origin.")
+        for origin in origins:
+            if "*" in origin:
+                raise ValueError(
+                    "Wildcard origins are not permitted in CORS_ORIGINS "
+                    "when credentials are enabled."
+                )
+        return ",".join(origins)
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        """Always enforce Secure cookies in production environments."""
+        return self.cookie_secure or self.app_env.strip().lower() == "production"
 
 
 @lru_cache

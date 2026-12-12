@@ -19,6 +19,23 @@ The repository is organized into two independent workspaces communicating over a
 3. **Safe Hosted Zone Editing:** Updating Hosted Zone metadata (`comment`, `zone_type`) never modifies or invalidates associated DNS records.
 4. **Server-Backed Session Cookies:** Authentication uses `HttpOnly`, `SameSite=Lax` session cookies backed by SQLite rather than `localStorage` tokens, enabling secure reload persistence and server-side revocation on logout.
 
+### SQLite Validation UDFs & External Connections
+- Application-managed SQLite connections created via `create_db_engine()` (`backend/app/db/database.py`) automatically register two deterministic SQLite functions on every connection (`connect` hook): `is_valid_hosted_zone_fqdn` and `is_valid_dns_record_fqdn`, alongside `PRAGMA foreign_keys = ON`, `WAL` mode, and `busy_timeout = 5000`.
+- Both `hosted_zones` and `dns_records` enforce these functions in SQLite `CHECK` constraints so malformed or unnormalized FQDNs are rejected at the database layer across ORM, bulk, Core, and raw SQL writes.
+- **External Connections:** Direct external SQLite connections (such as the `sqlite3` CLI or custom scripts) can read rows normally, but writes to `hosted_zones` or `dns_records` **fail closed** unless those same deterministic UDFs are registered on the connection first.
+
+### SQLite Schema Migration
+- On application startup, `create_app()` initializes missing tables with `Base.metadata.create_all()` and then runs the idempotent `migrate_sqlite_schema()` routine (`backend/app/db/migrations.py`).
+- Fresh SQLite databases are initialized directly with the current schema and require no rebuild.
+- Existing pre-migration databases missing the FQDN validation `CHECK` constraints on `hosted_zones` or `dns_records` are upgraded atomically inside a `BEGIN IMMEDIATE` transaction (with `PRAGMA foreign_key_check` verification and guaranteed restoration of `PRAGMA foreign_keys = ON`).
+- Before rebuilding any table, existing rows are validated against the FQDN UDFs; if invalid legacy domain rows are detected, startup fails safely with an actionable `SchemaMigrationError` rather than silently deleting or corrupting data.
+- **Operator Guidance:** Back up your local SQLite `.db` file before upgrading existing databases.
+
+### PBKDF2 Hashing Bounds & Timing Trade-off
+- **New Hashes:** Newly generated PBKDF2-HMAC-SHA256 password hashes require an iteration count in `[100,000, 2,000,000]`, a 16-byte random salt, and a 32-byte digest.
+- **Legacy Compatibility & Bounds:** Existing stored hashes with positive iteration counts in `[1, 2,000,000]`, a 16-byte salt, and a 32-byte digest remain verifiable. Zero, negative, malformed, or out-of-range (`> 2,000,000`) hashes are rejected before derivation and routed through bounded dummy work at `PBKDF2_ITERATIONS` to prevent `OverflowError` or CPU denial-of-service.
+- **Upgrades & Higher-Iteration Timing:** Valid legacy hashes below `PBKDF2_ITERATIONS` receive compensating dummy work during verification to match the configured work floor and are transparently rehashed on successful active login. Higher-iteration hashes within the supported range are **never weakened or downgraded**; as a deliberate security trade-off, if `PBKDF2_ITERATIONS` is lowered below existing stored hashes, those higher-iteration accounts will perform their full stored work factor rather than raising unbounded dummy work for unknown accounts.
+
 ---
 
 ## Prerequisites

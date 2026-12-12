@@ -17,6 +17,10 @@ def test_settings(tmp_path: Path) -> Settings:
         app_env="test",
         database_url=f"sqlite:///{db_file}",
         cors_origins="http://localhost:3000",
+        pbkdf2_iterations=100_000,
+        demo_user_email="demo@route53.local",
+        demo_user_password="DemoPassword!123",
+        demo_user_name="Demo Admin",
     )
 
 

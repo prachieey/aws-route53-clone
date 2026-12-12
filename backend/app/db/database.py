@@ -8,12 +8,26 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.domain import is_valid_dns_record_fqdn, is_valid_hosted_zone_fqdn
+
 
 class Base(DeclarativeBase):
     """Declarative base class for all SQLAlchemy ORM models."""
 
 
 def _configure_sqlite_connection(dbapi_connection: Any, _connection_record: Any) -> None:
+    dbapi_connection.create_function(
+        "is_valid_hosted_zone_fqdn",
+        1,
+        is_valid_hosted_zone_fqdn,
+        deterministic=True,
+    )
+    dbapi_connection.create_function(
+        "is_valid_dns_record_fqdn",
+        1,
+        is_valid_dns_record_fqdn,
+        deterministic=True,
+    )
     cursor = dbapi_connection.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys = ON")
