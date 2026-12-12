@@ -1,11 +1,26 @@
 from __future__ import annotations
 
+import ipaddress
+import json
 import re
 
 _HOSTNAME_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 _RECORD_LABEL_RE = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$")
 _MAX_FQDN_LENGTH = 253
 _MAX_LABEL_LENGTH = 63
+_MAX_VALUES_JSON_ITEMS = 100
+
+
+def is_ipv4_literal(value: str) -> bool:
+    """Return True if value (with optional trailing dot) is an IPv4 address literal."""
+    candidate = value.strip()
+    if candidate.endswith(".") and not candidate.endswith(".."):
+        candidate = candidate[:-1]
+    try:
+        ipaddress.IPv4Address(candidate)
+    except ipaddress.AddressValueError:
+        return False
+    return True
 
 
 def normalize_domain_name(
@@ -19,7 +34,8 @@ def normalize_domain_name(
 
     Allows at most one trailing dot (standard FQDN notation). Rejects malformed names
     such as multiple trailing dots (``example.com...``), consecutive dots, leading dots,
-    whitespace, oversized labels, or invalid characters.
+    whitespace, oversized labels, or invalid characters. Preserves private domain names
+    with numeric final labels (such as ``corp.123``).
     """
     if not isinstance(name, str):
         raise ValueError("Domain name must be a string.")
@@ -54,12 +70,42 @@ def normalize_domain_name(
     return candidate
 
 
+def normalize_hosted_zone_name(name: str) -> str:
+    """Validate and normalize a HostedZone FQDN, rejecting IPv4 address literals."""
+    if not isinstance(name, str):
+        raise ValueError("Domain name must be a string.")
+    if is_ipv4_literal(name):
+        raise ValueError(f"IPv4 address literal is not a valid Hosted Zone domain: {name!r}")
+    return normalize_domain_name(name, allow_wildcard=False, allow_underscores=False)
+
+
+def validate_values_json_payload(raw: object) -> str:
+    """Validate that values_json is a JSON array of 1..100 non-empty string values."""
+    if not isinstance(raw, str):
+        raise ValueError("DnsRecord values_json must be a JSON string.")
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("DnsRecord values_json must be valid JSON.") from exc
+
+    if not isinstance(parsed, list) or len(parsed) == 0 or len(parsed) > _MAX_VALUES_JSON_ITEMS:
+        raise ValueError(
+            f"DnsRecord values_json must be a JSON array of 1 to {_MAX_VALUES_JSON_ITEMS} items."
+        )
+
+    for item in parsed:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError("Every element in DnsRecord values_json must be a non-empty string.")
+
+    return raw
+
+
 def is_valid_hosted_zone_fqdn(value: object) -> int:
     """SQLite deterministic UDF returning 1 iff value is a canonical HostedZone FQDN."""
     if not isinstance(value, str):
         return 0
     try:
-        canonical = normalize_domain_name(value, allow_wildcard=False, allow_underscores=False)
+        canonical = normalize_hosted_zone_name(value)
     except ValueError:
         return 0
     return 1 if value == canonical else 0
@@ -74,3 +120,12 @@ def is_valid_dns_record_fqdn(value: object) -> int:
     except ValueError:
         return 0
     return 1 if value == canonical else 0
+
+
+def is_valid_dns_values_json(value: object) -> int:
+    """SQLite deterministic UDF returning 1 iff value is a valid values_json array."""
+    try:
+        validate_values_json_payload(value)
+    except ValueError:
+        return 0
+    return 1

@@ -7,6 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
+    DDL,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -21,7 +22,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, ORMExecuteState, Session, mapped_column, relationship, validates
 
-from app.core.domain import normalize_domain_name
+from app.core.domain import (
+    normalize_domain_name,
+    normalize_hosted_zone_name,
+    validate_values_json_payload,
+)
 from app.db.database import Base
 
 ZONE_ID_ALPHABET = string.ascii_uppercase + string.digits
@@ -150,7 +155,7 @@ class HostedZone(Base):
 
     @validates("name")
     def _validate_name(self, _key: str, value: str) -> str:
-        normalized = normalize_domain_name(value, allow_wildcard=False, allow_underscores=False)
+        normalized = normalize_hosted_zone_name(value)
         self.normalized_name = normalized
         return normalized
 
@@ -172,6 +177,10 @@ class DnsRecord(Base):
         CheckConstraint(
             "name = normalized_name AND is_valid_dns_record_fqdn(normalized_name) = 1",
             name="ck_dns_records_name_normalized",
+        ),
+        CheckConstraint(
+            "is_valid_dns_values_json(values_json) = 1",
+            name="ck_dns_records_values_json",
         ),
         Index("ix_dns_records_zone_type", "hosted_zone_id", "record_type"),
         Index("ix_dns_records_zone_name", "hosted_zone_id", "normalized_name"),
@@ -204,12 +213,67 @@ class DnsRecord(Base):
         self.normalized_name = normalized
         return normalized
 
+    @validates("values_json")
+    def _validate_values_json(self, _key: str, value: str) -> str:
+        return validate_values_json_payload(value)
+
+
+DNS_RECORDS_CNAME_INSERT_TRIGGER_SQL = """
+CREATE TRIGGER IF NOT EXISTS trg_dns_records_cname_insert
+BEFORE INSERT ON dns_records
+FOR EACH ROW
+BEGIN
+    SELECT RAISE(ABORT, 'CNAME_AT_ZONE_APEX')
+    FROM hosted_zones
+    WHERE hosted_zones.id = NEW.hosted_zone_id
+      AND NEW.record_type = 'CNAME'
+      AND NEW.normalized_name = hosted_zones.normalized_name;
+
+    SELECT RAISE(ABORT, 'CNAME_CONFLICT')
+    FROM dns_records
+    WHERE dns_records.hosted_zone_id = NEW.hosted_zone_id
+      AND dns_records.normalized_name = NEW.normalized_name
+      AND (NEW.record_type = 'CNAME' OR dns_records.record_type = 'CNAME');
+END;
+"""
+
+DNS_RECORDS_CNAME_UPDATE_TRIGGER_SQL = """
+CREATE TRIGGER IF NOT EXISTS trg_dns_records_cname_update
+BEFORE UPDATE ON dns_records
+FOR EACH ROW
+BEGIN
+    SELECT RAISE(ABORT, 'CNAME_AT_ZONE_APEX')
+    FROM hosted_zones
+    WHERE hosted_zones.id = NEW.hosted_zone_id
+      AND NEW.record_type = 'CNAME'
+      AND NEW.normalized_name = hosted_zones.normalized_name;
+
+    SELECT RAISE(ABORT, 'CNAME_CONFLICT')
+    FROM dns_records
+    WHERE dns_records.hosted_zone_id = NEW.hosted_zone_id
+      AND dns_records.normalized_name = NEW.normalized_name
+      AND dns_records.id != NEW.id
+      AND (NEW.record_type = 'CNAME' OR dns_records.record_type = 'CNAME');
+END;
+"""
+
+event.listen(
+    DnsRecord.__table__,
+    "after_create",
+    DDL(DNS_RECORDS_CNAME_INSERT_TRIGGER_SQL).execute_if(dialect="sqlite"),
+)
+event.listen(
+    DnsRecord.__table__,
+    "after_create",
+    DDL(DNS_RECORDS_CNAME_UPDATE_TRIGGER_SQL).execute_if(dialect="sqlite"),
+)
+
 
 @event.listens_for(HostedZone, "before_insert")
 @event.listens_for(HostedZone, "before_update")
 def _sync_hosted_zone_normalized_name(_mapper: Any, _connection: Any, target: HostedZone) -> None:
     """Always derive normalized_name from validated name on write, ignoring untrusted overrides."""
-    normalized = normalize_domain_name(target.name, allow_wildcard=False, allow_underscores=False)
+    normalized = normalize_hosted_zone_name(target.name)
     target.name = normalized
     target.normalized_name = normalized
 
@@ -217,14 +281,15 @@ def _sync_hosted_zone_normalized_name(_mapper: Any, _connection: Any, target: Ho
 @event.listens_for(DnsRecord, "before_insert")
 @event.listens_for(DnsRecord, "before_update")
 def _sync_dns_record_normalized_name(_mapper: Any, _connection: Any, target: DnsRecord) -> None:
-    """Always derive normalized_name from validated name on write, ignoring untrusted overrides."""
+    """Always derive normalized_name from validated name and verify values_json on write."""
     normalized = normalize_domain_name(target.name, allow_wildcard=True, allow_underscores=True)
     target.name = normalized
     target.normalized_name = normalized
+    target.values_json = validate_values_json_payload(target.values_json)
 
 
 _PROTECTED_DOMAIN_TABLES = frozenset({HostedZone.__tablename__, DnsRecord.__tablename__})
-_PROTECTED_DOMAIN_COLUMNS = frozenset({"name", "normalized_name"})
+_PROTECTED_DOMAIN_COLUMNS = frozenset({"name", "normalized_name", "values_json"})
 
 
 def _extract_updated_column_names(execute_state: ORMExecuteState) -> set[str]:

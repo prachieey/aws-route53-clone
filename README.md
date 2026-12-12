@@ -20,15 +20,16 @@ The repository is organized into two independent workspaces communicating over a
 4. **Server-Backed Session Cookies:** Authentication uses `HttpOnly`, `SameSite=Lax` session cookies backed by SQLite rather than `localStorage` tokens, enabling secure reload persistence and server-side revocation on logout.
 
 ### SQLite Validation UDFs & External Connections
-- Application-managed SQLite connections created via `create_db_engine()` (`backend/app/db/database.py`) automatically register two deterministic SQLite functions on every connection (`connect` hook): `is_valid_hosted_zone_fqdn` and `is_valid_dns_record_fqdn`, alongside `PRAGMA foreign_keys = ON`, `WAL` mode, and `busy_timeout = 5000`.
-- Both `hosted_zones` and `dns_records` enforce these functions in SQLite `CHECK` constraints so malformed or unnormalized FQDNs are rejected at the database layer across ORM, bulk, Core, and raw SQL writes.
-- **External Connections:** Direct external SQLite connections (such as the `sqlite3` CLI or custom scripts) can read rows normally, but writes to `hosted_zones` or `dns_records` **fail closed** unless those same deterministic UDFs are registered on the connection first.
+- Application-managed SQLite connections created via `create_db_engine()` (`backend/app/db/database.py`) automatically register three deterministic SQLite functions on every connection (`connect` hook), alongside `PRAGMA foreign_keys = ON`, `WAL` mode, and `busy_timeout = 5000`:
+  - **`hosted_zones` table:** enforces `is_valid_hosted_zone_fqdn(normalized_name) = 1` in its `CHECK` constraint (requiring a canonical lowercase FQDN and rejecting IPv4 address literals).
+  - **`dns_records` table:** enforces `is_valid_dns_record_fqdn(normalized_name) = 1` and `is_valid_dns_values_json(values_json) = 1` in its `CHECK` constraints (plus `BEFORE INSERT` / `BEFORE UPDATE` triggers enforcing CNAME apex and coexistence rules).
+- **External Connections:** Direct external SQLite connections (such as the `sqlite3` CLI or custom scripts) can read rows normally, but direct writes to `hosted_zones` **fail closed** unless `is_valid_hosted_zone_fqdn` is registered, and direct writes to `dns_records` **fail closed** unless `is_valid_dns_record_fqdn` and `is_valid_dns_values_json` are registered on the connection first.
 
 ### SQLite Schema Migration
 - On application startup, `create_app()` initializes missing tables with `Base.metadata.create_all()` and then runs the idempotent `migrate_sqlite_schema()` routine (`backend/app/db/migrations.py`).
-- Fresh SQLite databases are initialized directly with the current schema and require no rebuild.
-- Existing pre-migration databases missing the FQDN validation `CHECK` constraints on `hosted_zones` or `dns_records` are upgraded atomically inside a `BEGIN IMMEDIATE` transaction (with `PRAGMA foreign_key_check` verification and guaranteed restoration of `PRAGMA foreign_keys = ON`).
-- Before rebuilding any table, existing rows are validated against the FQDN UDFs; if invalid legacy domain rows are detected, startup fails safely with an actionable `SchemaMigrationError` rather than silently deleting or corrupting data.
+- Fresh SQLite databases are initialized directly with the current schema (including FQDN and `values_json` `CHECK` constraints and CNAME integrity triggers) and require no rebuild.
+- Existing pre-migration databases missing `is_valid_hosted_zone_fqdn` on `hosted_zones`, `is_valid_dns_record_fqdn` or `is_valid_dns_values_json` on `dns_records`, or the CNAME triggers on `dns_records` are upgraded atomically: `PRAGMA foreign_keys = OFF` is set outside the transaction, `BEGIN IMMEDIATE` acquires the write lock before preflight checks run, affected tables/triggers are upgraded and verified with `PRAGMA foreign_key_check`, and `PRAGMA foreign_keys = ON` is always restored afterward.
+- **Conditional Preflight, Rollback & Data Preservation:** Already-current schemas skip migration preflight and return immediately. When an upgrade is required, preflight validation runs under `BEGIN IMMEDIATE` only for the specific table(s) and trigger upgrades selected for migration/rebuild (for example, a `dns_records`-only migration validates `dns_records` rows and CNAME rules without revalidating an already-current `hosted_zones` table). If any invalid legacy row is detected in a table selected for migration (malformed/IPv4 Hosted Zone FQDN, malformed `dns_records` FQDN or `values_json`, or apex/coexisting CNAME conflict), migration rolls back cleanly, restores `PRAGMA foreign_keys = ON`, and raises an actionable `SchemaMigrationError` while **preserving all existing data untouched**; operators must repair the reported legacy rows before restarting.
 - **Operator Guidance:** Back up your local SQLite `.db` file before upgrading existing databases.
 
 ### PBKDF2 Hashing Bounds & Timing Trade-off
@@ -157,7 +158,98 @@ npm run build
 
 ---
 
-## API & Database Schema Status
+## REST API Reference (`/api/v1`)
 
-- **Milestone 1 (Complete):** Project scaffolding, SQLite infrastructure (`WAL` + `PRAGMA foreign_keys = ON`), `/api/v1/health` endpoint, linting/testing foundations.
-- **Upcoming Milestones:** Authentication & SQLite schema (Milestone 2), Hosted Zones CRUD (Milestone 3), DNS Records CRUD & 9-type validators (Milestone 4), Console UI (Milestones 5–6), and full API/schema documentation updates as each milestone lands.
+All Hosted Zone and DNS Record endpoints require an authenticated `HttpOnly` session cookie (`401 UNAUTHORIZED` otherwise) and are strictly scoped to the authenticated owner (`404` on missing or cross-owner resources to prevent IDOR).
+
+### Health & Authentication
+- `GET /api/v1/health` — Service and SQLite health check (`200`).
+- `POST /api/v1/auth/login` — Authenticate with `{ "email", "password" }` and issue `HttpOnly` session cookie (`200`).
+- `POST /api/v1/auth/logout` — Revoke server-side session and clear cookie (`200`).
+- `GET /api/v1/auth/me` — Return current authenticated user (`200`).
+
+### Hosted Zones
+- `GET /api/v1/hosted-zones` — Paginated list supporting `search`, `zone_type` (`public` | `private`), `sort_by` (`name` | `zone_type` | `record_count` | `created_at` | `updated_at`), `sort_order` (`asc` | `desc`), `page` (`1..10000`), `page_size` (`1..100`).
+- `POST /api/v1/hosted-zones` — Create a Hosted Zone (`201`; `409 HOSTED_ZONE_ALREADY_EXISTS` on duplicate `(owner_id, normalized_name)`).
+- `GET /api/v1/hosted-zones/{zone_id}` — Get Hosted Zone detail with derived `record_count` (`200`).
+- `PATCH /api/v1/hosted-zones/{zone_id}` — Update editable metadata (`zone_type`, `comment`) without altering child DNS records (`200`).
+- `DELETE /api/v1/hosted-zones/{zone_id}` — Delete Hosted Zone and cascade-delete its child DNS records (`204`).
+
+### DNS Records (Scoped to a Hosted Zone)
+- `GET /api/v1/hosted-zones/{zone_id}/records` — Paginated list supporting:
+  - `search`: case-insensitive match against record name (supports `@` apex shorthand and trailing-dot FQDNs), value, and comment (SQL `LIKE` wildcards escaped literally).
+  - `record_type`: optional filter across the 9 supported types.
+  - `sort_by`: `name` | `record_type` | `ttl` | `created_at` | `updated_at` (`sort_order`: `asc` | `desc`).
+  - `page` (`1..10000`), `page_size` (`1..100`).
+- `POST /api/v1/hosted-zones/{zone_id}/records` — Create a Resource Record Set (`201`).
+- `GET /api/v1/hosted-zones/{zone_id}/records/{record_id}` — Fetch a single record set (`200`).
+- `PATCH /api/v1/hosted-zones/{zone_id}/records/{record_id}` — Update editable fields (`name`, `record_type`, `ttl`, `values`, `routing_policy`, `comment`) after re-validating the complete resulting record and rechecking uniqueness/CNAME conflicts (`200`).
+- `DELETE /api/v1/hosted-zones/{zone_id}/records/{record_id}` — Delete a record set (`204`).
+
+#### Example: Create & Response (`POST /api/v1/hosted-zones/{zone_id}/records`)
+
+Request:
+```json
+{
+  "name": "@",
+  "record_type": "MX",
+  "ttl": 3600,
+  "values": ["10 Mail1.Example.COM.", "20 mail2.example.com"],
+  "routing_policy": "simple",
+  "comment": "Primary mail exchangers"
+}
+```
+
+Response (`201 Created`):
+```json
+{
+  "id": "8e8c66d4-3c9f-4f9e-9c52-8e7a610b9e11",
+  "hosted_zone_id": "Z0123456789ABCDEF",
+  "name": "example.com",
+  "record_type": "MX",
+  "ttl": 3600,
+  "values": ["10 mail1.example.com", "20 mail2.example.com"],
+  "routing_policy": "simple",
+  "comment": "Primary mail exchangers",
+  "created_at": "2026-12-12T08:30:00Z",
+  "updated_at": "2026-12-12T08:30:00Z"
+}
+```
+
+---
+
+## DNS Record Types, Value Representations & Validation Rules
+
+Each `DnsRecord` represents a Route 53-style **Resource Record Set** uniquely identified by `(hosted_zone_id, normalized_name, record_type)` with `values: list[str]` (`1..100` unique canonical entries; `CNAME` requires exactly `1` entry).
+
+| Type | Canonical Value String Format | Validation Rules |
+| :--- | :--- | :--- |
+| `A` | `"203.0.113.10"` | Valid IPv4 address (`ipaddress.IPv4Address`); rejects IPv6, CIDR suffixes, ports, and hostnames. |
+| `AAAA` | `"2001:db8::1"` | Valid IPv6 address compressed to RFC 5952 lowercase (`ipaddress.IPv6Address`); rejects IPv4, `%zone` scope IDs, brackets, and CIDR. |
+| `CNAME` | `"target.example.net"` | Exactly 1 canonical DNS domain name (underscores allowed in service targets; no wildcards, no all-numeric TLDs/IPs). Cannot be placed at zone apex or coexist with other record types at the same name. |
+| `TXT` | `"\"v=spf1 ~all\""` or `"\"chunk1\" \"chunk2\""` | Printable ASCII (`0x20`–`0x7E`) stored in RFC 1035 double-quoted `<character-string>` format (`1..255` bytes per chunk, `<= 4096` bytes total). Accepts unquoted strings `<= 255` bytes (wrapped automatically) or pre-quoted single/multi-chunk strings with `\"`, `\\`, and `\DDD` escapes preserved losslessly and idempotently. |
+| `MX` | `"10 mail.example.com"` | `<priority> <mail-server-fqdn>` where `priority` is an integer `0..65535` and target is a valid hostname FQDN (no wildcards or IPs). |
+| `NS` | `"ns1.example.net"` | Valid hostname FQDN (no wildcards, underscores, or IP addresses). |
+| `PTR` | `"host.example.com"` | Valid hostname FQDN (no wildcards, underscores, or IP addresses). |
+| `SRV` | `"10 60 5060 sip.example.com"` or `"0 0 0 ."` | `<priority> <weight> <port> <target-fqdn>` with integers `0..65535` and a valid hostname FQDN target (or `.` for RFC 2782 service-unavailable). |
+| `CAA` | `'0 issue "letsencrypt.org"'` | `<flags> <tag> "<value>"` where `flags` is `0..255`, `tag` is `issue`, `issuewild`, or `iodef` (normalized lowercase), and `<value>` is double-quoted (`;` or valid CA domain + optional `key=value` params for `issue`/`issuewild`; `mailto:`, `http://`, or `https://` URI for `iodef`). |
+
+### Record Name, TTL & CNAME Conflict Rules
+- **Record Names:** Accepts `@` (zone apex shorthand) or a valid FQDN (with optional single trailing dot) belonging to the Hosted Zone (`name == zone.name` or ending with `.{zone.name}`). Leftmost `*` wildcards (e.g., `*.example.com`), `_` service labels (e.g., `_sip._tcp.example.com`, `_dmarc.example.com`), and private DNS names with numeric final labels (e.g., `corp.123`) are supported; IPv4 address literals are rejected as DNS targets, and record names outside the zone are rejected (`422 VALIDATION_ERROR`).
+- **TTL:** Strict integer (`bool`, floats, and strings rejected) within `0 <= ttl <= 2147483647` (default `300`).
+- **CNAME & Duplicate Conflicts:**
+  - `CNAME` at the Hosted Zone apex is rejected with `422 CNAME_APEX_NOT_ALLOWED`.
+  - Duplicate `(hosted_zone_id, normalized_name, record_type)` record sets return `409 DNS_RECORD_ALREADY_EXISTS`.
+  - `CNAME` cannot coexist with any other record type at the same `(hosted_zone_id, normalized_name)` (`409 DNS_RECORD_CNAME_CONFLICT`), enforced both in `DnsRecordService` and atomically at the SQLite database layer via `BEFORE INSERT` / `BEFORE UPDATE` triggers (`trg_dns_records_cname_insert`, `trg_dns_records_cname_update`).
+
+### Known Limitations & Simplifications
+- **Mock Control Plane Only:** Simulates AWS Route 53 management APIs and SQLite persistence only; does not answer UDP/TCP port 53 DNS queries or broadcast zone files.
+- **Simple Routing Policy:** Only `routing_policy = "simple"` is supported (weighted, latency, failover, geolocation, and alias records are intentionally omitted).
+- **Relative Input Shorthand:** `@` is supported as shorthand for the zone apex; subdomain records use their full FQDN within the zone (e.g., `api.example.com`).
+
+---
+
+## Milestone Status
+
+- **Milestone 1–4 (Backend Complete):** Project scaffolding, SQLite infrastructure & migrations, PBKDF2 cookie authentication, Hosted Zones CRUD API, and DNS Records CRUD API + 9-type validation engine.
+- **Upcoming Milestones (5–7):** Frontend Route 53 console shell, auth flow, Hosted Zones & DNS Records management UI, and end-to-end verification.

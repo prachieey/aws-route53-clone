@@ -5,7 +5,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.domain import normalize_domain_name
+from app.core.domain import normalize_hosted_zone_name
 
 HostedZoneType = Literal["public", "private"]
 HostedZoneSortBy = Literal["name", "zone_type", "record_count", "created_at", "updated_at"]
@@ -22,7 +22,7 @@ class HostedZoneCreateRequest(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_and_normalize_name(cls, value: str) -> str:
-        return normalize_domain_name(value, allow_wildcard=False, allow_underscores=False)
+        return normalize_hosted_zone_name(value)
 
     @field_validator("comment")
     @classmethod

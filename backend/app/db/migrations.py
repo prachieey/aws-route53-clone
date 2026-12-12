@@ -5,6 +5,11 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from app.db.models import (
+    DNS_RECORDS_CNAME_INSERT_TRIGGER_SQL,
+    DNS_RECORDS_CNAME_UPDATE_TRIGGER_SQL,
+)
+
 
 class SchemaMigrationError(RuntimeError):
     """Raised when an existing SQLite database cannot be safely migrated."""
@@ -52,6 +57,9 @@ CREATE TABLE dns_records__new (
     CONSTRAINT ck_dns_records_name_normalized CHECK (
         name = normalized_name AND is_valid_dns_record_fqdn(normalized_name) = 1
     ),
+    CONSTRAINT ck_dns_records_values_json CHECK (
+        is_valid_dns_values_json(values_json) = 1
+    ),
     FOREIGN KEY(hosted_zone_id) REFERENCES hosted_zones (id) ON DELETE CASCADE
 )
 """
@@ -66,13 +74,40 @@ def _get_table_ddl(cursor: sqlite3.Cursor, table_name: str) -> str | None:
     return str(row[0]) if row and row[0] is not None else None
 
 
+def _trigger_exists(cursor: sqlite3.Cursor, trigger_name: str) -> bool:
+    cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+        (trigger_name,),
+    )
+    return cursor.fetchone() is not None
+
+
+def _assess_migration_plan(cursor: sqlite3.Cursor) -> tuple[bool, bool, bool, bool]:
+    """Inspect sqlite_master to determine which schema upgrades are required."""
+    zones_ddl = _get_table_ddl(cursor, "hosted_zones")
+    records_ddl = _get_table_ddl(cursor, "dns_records")
+
+    has_zones = zones_ddl is not None
+    migrate_zones = has_zones and "is_valid_hosted_zone_fqdn" not in (zones_ddl or "")
+    migrate_records = records_ddl is not None and (
+        "is_valid_dns_record_fqdn" not in records_ddl
+        or "is_valid_dns_values_json" not in records_ddl
+    )
+    install_cname_triggers = records_ddl is not None and (
+        migrate_records
+        or not _trigger_exists(cursor, "trg_dns_records_cname_insert")
+        or not _trigger_exists(cursor, "trg_dns_records_cname_update")
+    )
+    return migrate_zones, migrate_records, install_cname_triggers, has_zones
+
+
 def _preflight_validate_rows(
     cursor: sqlite3.Cursor,
     *,
     migrate_zones: bool,
     migrate_records: bool,
 ) -> None:
-    """Fail fast with an actionable error if existing rows violate FQDN constraints."""
+    """Fail fast with an actionable error if existing rows violate table constraints."""
     if migrate_zones:
         cursor.execute(
             "SELECT id, name, normalized_name FROM hosted_zones "
@@ -100,6 +135,57 @@ def _preflight_validate_rows(
                 f"failing FQDN validation (examples: {sample}). "
                 "Fix or normalize the affected rows before restarting."
             )
+
+        cursor.execute(
+            "SELECT id, values_json FROM dns_records "
+            "WHERE is_valid_dns_values_json(values_json) != 1"
+        )
+        invalid_values = cursor.fetchall()
+        if invalid_values:
+            sample = ", ".join(f"{r[0]}" for r in invalid_values[:5])
+            raise SchemaMigrationError(
+                f"Cannot migrate 'dns_records': found {len(invalid_values)} row(s) with "
+                f"corrupted values_json payload (record IDs: {sample}). "
+                "Repair the affected rows before restarting."
+            )
+
+
+def _preflight_validate_cname_rules(cursor: sqlite3.Cursor) -> None:
+    """Fail safely if existing rows violate CNAME apex or CNAME exclusivity rules."""
+    cursor.execute(
+        """
+        SELECT r.id, r.normalized_name
+        FROM dns_records r
+        JOIN hosted_zones z ON z.id = r.hosted_zone_id
+        WHERE r.record_type = 'CNAME' AND r.normalized_name = z.normalized_name
+        """
+    )
+    apex_cnames = cursor.fetchall()
+    if apex_cnames:
+        sample = ", ".join(f"{r[0]} ({r[1]!r})" for r in apex_cnames[:5])
+        raise SchemaMigrationError(
+            f"Cannot apply CNAME triggers to 'dns_records': found {len(apex_cnames)} "
+            f"CNAME record(s) at zone apex (examples: {sample})."
+        )
+
+    cursor.execute(
+        """
+        SELECT c.id, c.normalized_name
+        FROM dns_records c
+        JOIN dns_records other
+          ON other.hosted_zone_id = c.hosted_zone_id
+         AND other.normalized_name = c.normalized_name
+         AND other.id != c.id
+        WHERE c.record_type = 'CNAME'
+        """
+    )
+    conflicts = cursor.fetchall()
+    if conflicts:
+        sample = ", ".join(f"{r[0]} ({r[1]!r})" for r in conflicts[:5])
+        raise SchemaMigrationError(
+            f"Cannot apply CNAME triggers to 'dns_records': found {len(conflicts)} "
+            f"conflicting CNAME record(s) sharing an owner name (examples: {sample})."
+        )
 
 
 def _rebuild_hosted_zones(cursor: sqlite3.Cursor) -> None:
@@ -153,11 +239,11 @@ def _rebuild_dns_records(cursor: sqlite3.Cursor) -> None:
 
 
 def migrate_sqlite_schema(engine: Engine) -> bool:
-    """Idempotently migrate legacy SQLite tables to enforce FQDN CHECK constraints.
+    """Idempotently migrate legacy SQLite tables to enforce FQDN, JSON, and CNAME constraints.
 
-    Returns True if a migration was applied, or False if the schema was already current.
-    Raises ``SchemaMigrationError`` without modifying data if existing rows are invalid
-    or if foreign-key integrity checks fail.
+    Acquires ``BEGIN IMMEDIATE`` before executing preflight validation so concurrent
+    writers cannot insert conflicting rows between preflight checks and DDL/trigger
+    application. Keeps ``PRAGMA foreign_keys`` toggles strictly outside the transaction.
     """
     if engine.dialect.name != "sqlite":
         return False
@@ -167,37 +253,45 @@ def migrate_sqlite_schema(engine: Engine) -> bool:
         dbapi_conn: sqlite3.Connection = raw_conn.driver_connection
         cursor = dbapi_conn.cursor()
         try:
-            zones_ddl = _get_table_ddl(cursor, "hosted_zones")
-            records_ddl = _get_table_ddl(cursor, "dns_records")
-
-            migrate_zones = zones_ddl is not None and "is_valid_hosted_zone_fqdn" not in zones_ddl
-            migrate_records = (
-                records_ddl is not None and "is_valid_dns_record_fqdn" not in records_ddl
-            )
-
-            if not migrate_zones and not migrate_records:
+            # Fast read-only check so already-migrated databases do not acquire write locks.
+            m_zones, m_records, m_triggers, _ = _assess_migration_plan(cursor)
+            if not m_zones and not m_records and not m_triggers:
                 return False
 
-            # Validate all existing rows before touching DDL.
-            _preflight_validate_rows(
-                cursor,
-                migrate_zones=migrate_zones,
-                migrate_records=migrate_records,
-            )
+            # Ensure no implicit read transaction is open before toggling PRAGMA foreign_keys.
+            if dbapi_conn.in_transaction:
+                dbapi_conn.rollback()
 
-            # Follow SQLite's documented table-rebuild sequence: disable FK enforcement
-            # outside the transaction, rebuild atomically, run PRAGMA foreign_key_check,
-            # commit, and always restore PRAGMA foreign_keys = ON.
             previous_isolation = dbapi_conn.isolation_level
             dbapi_conn.isolation_level = None
             try:
                 cursor.execute("PRAGMA foreign_keys = OFF")
                 cursor.execute("BEGIN IMMEDIATE")
                 try:
+                    # Re-assess under the write lock in case a concurrent startup just migrated.
+                    migrate_zones, migrate_records, install_cname_triggers, has_zones = (
+                        _assess_migration_plan(cursor)
+                    )
+                    if not migrate_zones and not migrate_records and not install_cname_triggers:
+                        cursor.execute("COMMIT")
+                        return False
+
+                    # Run all preflight validations while holding the BEGIN IMMEDIATE lock.
+                    _preflight_validate_rows(
+                        cursor,
+                        migrate_zones=migrate_zones,
+                        migrate_records=migrate_records,
+                    )
+                    if install_cname_triggers and has_zones:
+                        _preflight_validate_cname_rules(cursor)
+
                     if migrate_zones:
                         _rebuild_hosted_zones(cursor)
                     if migrate_records:
                         _rebuild_dns_records(cursor)
+                    if install_cname_triggers:
+                        cursor.execute(DNS_RECORDS_CNAME_INSERT_TRIGGER_SQL)
+                        cursor.execute(DNS_RECORDS_CNAME_UPDATE_TRIGGER_SQL)
 
                     cursor.execute("PRAGMA foreign_key_check")
                     fk_violations = cursor.fetchall()
@@ -207,7 +301,8 @@ def migrate_sqlite_schema(engine: Engine) -> bool:
                         )
                     cursor.execute("COMMIT")
                 except Exception:
-                    cursor.execute("ROLLBACK")
+                    if dbapi_conn.in_transaction:
+                        cursor.execute("ROLLBACK")
                     raise
             finally:
                 cursor.execute("PRAGMA foreign_keys = ON")

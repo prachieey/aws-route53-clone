@@ -8,7 +8,11 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.domain import is_valid_dns_record_fqdn, is_valid_hosted_zone_fqdn
+from app.core.domain import (
+    is_valid_dns_record_fqdn,
+    is_valid_dns_values_json,
+    is_valid_hosted_zone_fqdn,
+)
 
 
 class Base(DeclarativeBase):
@@ -26,6 +30,12 @@ def _configure_sqlite_connection(dbapi_connection: Any, _connection_record: Any)
         "is_valid_dns_record_fqdn",
         1,
         is_valid_dns_record_fqdn,
+        deterministic=True,
+    )
+    dbapi_connection.create_function(
+        "is_valid_dns_values_json",
+        1,
+        is_valid_dns_values_json,
         deterministic=True,
     )
     cursor = dbapi_connection.cursor()
