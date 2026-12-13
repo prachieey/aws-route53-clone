@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import secrets
 import string
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, ORMExecuteState, Session, mapped_column, relationship, validates
 
 from app.core.domain import (
+    generate_hosted_zone_nameservers,
     normalize_domain_name,
     normalize_hosted_zone_name,
     validate_values_json_payload,
@@ -70,6 +72,12 @@ def generate_hosted_zone_id() -> str:
     """Generate a Route 53-style Hosted Zone identifier (e.g., Z0123456789ABCDEF)."""
     suffix = "".join(secrets.choice(ZONE_ID_ALPHABET) for _ in range(16))
     return f"Z{suffix}"
+
+
+def _default_hosted_zone_nameservers(context: Any) -> str:
+    """Compute deterministic Route 53-style nameservers JSON from the zone's ID."""
+    zone_id = str(context.get_current_parameters()["id"])
+    return json.dumps(generate_hosted_zone_nameservers(zone_id))
 
 
 def generate_prefixed_id(prefix: str, length: int = 12) -> str:
@@ -147,6 +155,9 @@ class HostedZone(Base):
     normalized_name: Mapped[str] = mapped_column(String(255), nullable=False)
     zone_type: Mapped[str] = mapped_column(String(16), nullable=False, default="public")
     comment: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    nameservers_json: Mapped[str] = mapped_column(
+        Text, nullable=False, default=_default_hosted_zone_nameservers
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime, nullable=False, default=utc_now, onupdate=utc_now

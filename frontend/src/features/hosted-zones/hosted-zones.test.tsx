@@ -38,6 +38,12 @@ const zoneA: HostedZone = {
   name: "example.com",
   zone_type: "public",
   comment: "Primary production zone",
+  nameservers: [
+    "ns-101.awsdns-12.com",
+    "ns-612.awsdns-25.net",
+    "ns-1123.awsdns-38.org",
+    "ns-1634.awsdns-50.co.uk",
+  ],
   record_count: 3,
   created_at: "2026-01-01T10:00:00Z",
   updated_at: "2026-01-02T10:00:00Z",
@@ -49,6 +55,12 @@ const zoneB: HostedZone = {
   name: "corp.123",
   zone_type: "private",
   comment: "Internal VPC zone",
+  nameservers: [
+    "ns-201.awsdns-04.com",
+    "ns-712.awsdns-17.net",
+    "ns-1223.awsdns-29.org",
+    "ns-1734.awsdns-41.co.uk",
+  ],
   record_count: 0,
   created_at: "2026-01-03T10:00:00Z",
   updated_at: "2026-01-03T10:00:00Z",
@@ -820,5 +832,49 @@ describe("HostedZoneDetailView", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Z002")).toBeInTheDocument();
     expect(screen.queryByText("Hosted zone deleted")).not.toBeInTheDocument();
+  });
+
+  it("displays assigned authoritative Hosted zone name servers with individual copy buttons and no edit controls", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    vi.spyOn(zonesApi, "getHostedZone").mockResolvedValue(zoneA);
+
+    renderWithProviders(<HostedZoneDetailView zoneId="Z001" />);
+
+    expect(
+      await screen.findByRole("heading", { name: "example.com" })
+    ).toBeInTheDocument();
+
+    const nsHeading = screen.getByRole("heading", {
+      name: "Hosted zone name servers",
+    });
+    expect(nsHeading).toBeInTheDocument();
+
+    const nsSection = nsHeading.closest("div[aria-label='Hosted zone name servers']");
+    expect(nsSection).not.toBeNull();
+    const nsScope = within(nsSection as HTMLElement);
+
+    expect(
+      nsScope.getByText(/read-only; separate from editable NS records below/i)
+    ).toBeInTheDocument();
+
+    for (const ns of zoneA.nameservers) {
+      expect(nsScope.getByText(ns)).toBeInTheDocument();
+      const copyBtn = nsScope.getByRole("button", {
+        name: `Copy name server ${ns}`,
+      });
+      await user.click(copyBtn);
+      expect(writeText).toHaveBeenCalledWith(ns);
+    }
+
+    expect(writeText).toHaveBeenCalledTimes(4);
+    expect(
+      nsScope.queryByRole("button", { name: /edit|add|delete/i })
+    ).not.toBeInTheDocument();
   });
 });

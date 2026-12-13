@@ -10,6 +10,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings
+from app.core.domain import generate_hosted_zone_nameservers
 from app.core.security import hash_password
 from app.db import migrations as migrations_module
 from app.db.database import create_db_engine
@@ -138,6 +139,9 @@ def test_legacy_sqlite_database_migrates_safely_and_enforces_fqdn_checks(tmp_pat
             assert zone is not None
             assert zone.name == "example.com"
             assert zone.comment == "Existing zone"
+            assert json.loads(zone.nameservers_json) == generate_hosted_zone_nameservers(
+                "ZLEGACY0000000001"
+            )
             assert record is not None
             assert record.name == "*.example.com"
 
@@ -453,5 +457,93 @@ def test_migration_rolls_back_and_restores_foreign_keys_on_transactional_error(
                 text("SELECT sql FROM sqlite_master WHERE type='table' AND name='hosted_zones'")
             ).scalar_one()
             assert "is_valid_hosted_zone_fqdn" not in zones_ddl
+    finally:
+        engine.dispose()
+
+
+def test_modern_db_without_nameservers_column_migrates_and_backfills_idempotently(
+    tmp_path: Path,
+) -> None:
+    """Databases with FQDN CHECK constraints but no nameservers_json column add & backfill it."""
+    db_file = tmp_path / "pre_nameservers.db"
+    engine = create_db_engine(f"sqlite:///{db_file}")
+    pw_hash = hash_password("ModernAdmin!1", iterations=100_000)
+
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE users (
+                        id VARCHAR(36) NOT NULL PRIMARY KEY,
+                        email VARCHAR(255) NOT NULL UNIQUE,
+                        full_name VARCHAR(120) NOT NULL,
+                        password_hash VARCHAR(255) NOT NULL,
+                        is_active BOOLEAN NOT NULL,
+                        created_at DATETIME NOT NULL,
+                        updated_at DATETIME NOT NULL
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE hosted_zones (
+                        id VARCHAR(32) NOT NULL PRIMARY KEY,
+                        owner_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        name VARCHAR(255) NOT NULL,
+                        normalized_name VARCHAR(255) NOT NULL,
+                        zone_type VARCHAR(16) NOT NULL CHECK (zone_type IN ('public', 'private')),
+                        comment TEXT NOT NULL,
+                        created_at DATETIME NOT NULL,
+                        updated_at DATETIME NOT NULL,
+                        CONSTRAINT uq_hosted_zones_owner_normalized_name
+                            UNIQUE (owner_id, normalized_name),
+                        CONSTRAINT ck_hosted_zones_name_normalized CHECK (
+                            name = normalized_name
+                            AND is_valid_hosted_zone_fqdn(normalized_name) = 1
+                        )
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO users (id, email, full_name, password_hash, is_active,
+                                       created_at, updated_at)
+                    VALUES ('u-1', 'owner@example.com', 'Owner', :pw, 1,
+                            '2026-01-01 00:00:00', '2026-01-01 00:00:00')
+                    """
+                ),
+                {"pw": pw_hash},
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO hosted_zones (id, owner_id, name, normalized_name, zone_type,
+                                              comment, created_at, updated_at)
+                    VALUES ('ZPREEXIST00000001', 'u-1', 'existing.example.com',
+                            'existing.example.com', 'public', 'Keep me intact',
+                            '2026-01-01 00:00:00', '2026-01-01 00:00:00')
+                    """
+                )
+            )
+
+        assert migrate_sqlite_schema(engine) is True
+        # Second run must be a strict idempotent no-op
+        assert migrate_sqlite_schema(engine) is False
+
+        with engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    "SELECT name, comment, nameservers_json "
+                    "FROM hosted_zones WHERE id = 'ZPREEXIST00000001'"
+                )
+            ).one()
+            assert row[0] == "existing.example.com"
+            assert row[1] == "Keep me intact"
+            assert json.loads(row[2]) == generate_hosted_zone_nameservers("ZPREEXIST00000001")
     finally:
         engine.dispose()

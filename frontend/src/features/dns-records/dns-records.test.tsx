@@ -38,6 +38,12 @@ const sampleZone: HostedZone = {
   name: "example.com",
   zone_type: "public",
   comment: "Primary domain",
+  nameservers: [
+    "ns-101.awsdns-12.com",
+    "ns-612.awsdns-25.net",
+    "ns-1123.awsdns-38.org",
+    "ns-1634.awsdns-50.co.uk",
+  ],
   record_count: 2,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-02T00:00:00Z",

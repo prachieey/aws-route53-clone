@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.db.models import DnsRecord, HostedZone
+from app.core.domain import generate_hosted_zone_nameservers
+from app.db.models import DnsRecord, HostedZone, generate_hosted_zone_id
 from app.schemas.hosted_zone import HostedZoneSortBy, HostedZoneType, SortOrder
 
 
@@ -100,11 +103,14 @@ class HostedZoneRepository:
         zone_type: HostedZoneType,
         comment: str,
     ) -> HostedZone:
+        zone_id = generate_hosted_zone_id()
         zone = HostedZone(
+            id=zone_id,
             owner_id=owner_id,
             name=name,
             zone_type=zone_type,
             comment=comment,
+            nameservers_json=json.dumps(generate_hosted_zone_nameservers(zone_id)),
         )
         self._db.add(zone)
         try:

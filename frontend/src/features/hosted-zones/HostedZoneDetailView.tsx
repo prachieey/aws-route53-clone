@@ -167,6 +167,15 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
     }
   };
 
+  const handleCopyNameserver = async (nameserver: string) => {
+    try {
+      await navigator.clipboard.writeText(nameserver);
+      toast.info("Copied name server", nameserver);
+    } catch {
+      toast.info("Name server", nameserver);
+    }
+  };
+
   const handleExportZone = async (format: ExportFormat) => {
     if (!activeZone || isExporting) {
       return;
@@ -498,6 +507,43 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
                   <span className="text-[#687078]">-</span>
                 )}
               </dd>
+            </div>
+            <div
+              aria-label="Hosted zone name servers"
+              className="border-t border-[#eaeded] px-5 py-4"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-[12px] font-semibold text-[#545b64]">
+                  Hosted zone name servers
+                </h3>
+                <span className="text-[11px] text-[#545b64]">
+                  Assigned authoritative delegation set (read-only; separate from
+                  editable NS records below)
+                </span>
+              </div>
+              {activeZone.nameservers.length > 0 ? (
+                <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {activeZone.nameservers.map((ns) => (
+                    <li
+                      key={ns}
+                      className="flex items-center gap-1.5 font-mono text-[13px] text-[#16191f]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyNameserver(ns)}
+                        aria-label={`Copy name server ${ns}`}
+                        title={`Copy ${ns}`}
+                        className="rounded-[2px] p-0.5 text-[#545b64] hover:bg-[#eaeded] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0972d3]"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <span className="break-all">{ns}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-[13px] text-[#687078]">-</p>
+              )}
             </div>
           </div>
         ) : null}

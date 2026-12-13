@@ -11,7 +11,6 @@ from app.core.exceptions import AppError
 from app.db.models import HostedZone
 from app.repositories.dns_record_repository import DnsRecordRepository
 from app.schemas.dns_record import DnsRecordResponse
-from app.schemas.hosted_zone import HostedZoneResponse
 from app.schemas.zone_transfer import (
     BindImportErrorItem,
     BindImportPreviewItem,
@@ -21,6 +20,7 @@ from app.schemas.zone_transfer import (
     HostedZoneExportJsonResponse,
 )
 from app.services.dns_record_service import _deserialize_values, _to_response
+from app.services.hosted_zone_service import _to_response as _to_zone_response
 
 
 class ZoneTransferService:
@@ -228,16 +228,7 @@ class ZoneTransferService:
         else:
             selected_records = all_records
 
-        zone_dto = HostedZoneResponse(
-            id=zone.id,
-            owner_id=zone.owner_id,
-            name=zone.name,
-            comment=zone.comment,
-            zone_type=zone.zone_type,  # type: ignore[arg-type]
-            record_count=len(all_records),
-            created_at=zone.created_at,
-            updated_at=zone.updated_at,
-        )
+        zone_dto = _to_zone_response(zone, len(all_records))
         return HostedZoneExportJsonResponse(
             exported_at=datetime.now(timezone.utc),
             hosted_zone=zone_dto,

@@ -58,6 +58,7 @@ class HostedZoneResponse(BaseModel):
     name: str
     zone_type: HostedZoneType
     comment: str
+    nameservers: list[str]
     record_count: int
     created_at: datetime
     updated_at: datetime

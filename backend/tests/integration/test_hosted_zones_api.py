@@ -9,6 +9,7 @@ from sqlalchemy import event, select
 from sqlalchemy.exc import OperationalError
 
 from app.core.config import Settings
+from app.core.domain import generate_hosted_zone_nameservers
 from app.core.security import hash_password
 from app.db.models import DnsRecord, HostedZone, User
 from app.repositories.hosted_zone_repository import HostedZoneRepository
@@ -431,3 +432,91 @@ def test_repository_rolls_back_cleanly_on_database_error(
 
         assert rollback_called["value"] is True
         assert db.scalars(select(HostedZone)).all() == []
+
+
+def test_hosted_zone_assigns_deterministic_nameservers_separate_from_dns_records(
+    client: TestClient,
+    test_settings: Settings,
+) -> None:
+    _login_user(
+        client,
+        email=test_settings.demo_user_email,
+        password=test_settings.demo_user_password,
+    )
+
+    create_resp = client.post(
+        "/api/v1/hosted-zones",
+        json={"name": "delegation.example.com", "zone_type": "public", "comment": "NS test"},
+    )
+    assert create_resp.status_code == 201
+    zone = create_resp.json()
+    zone_id = zone["id"]
+
+    expected_ns = generate_hosted_zone_nameservers(zone_id)
+    assert len(expected_ns) == 4
+    assert expected_ns == generate_hosted_zone_nameservers(zone_id)
+    assert [ns.split(".", 2)[2] for ns in expected_ns] == ["com", "net", "org", "co.uk"]
+    assert zone["nameservers"] == expected_ns
+    assert zone["record_count"] == 0
+
+    # No NS/SOA rows are auto-created in dns_records
+    records_resp = client.get(f"/api/v1/hosted-zones/{zone_id}/records")
+    assert records_resp.status_code == 200
+    assert records_resp.json()["items"] == []
+    assert records_resp.json()["total"] == 0
+
+    # Returned consistently in GET detail and GET list
+    detail_resp = client.get(f"/api/v1/hosted-zones/{zone_id}")
+    assert detail_resp.status_code == 200
+    assert detail_resp.json()["nameservers"] == expected_ns
+
+    list_resp = client.get("/api/v1/hosted-zones")
+    assert list_resp.status_code == 200
+    assert list_resp.json()["items"][0]["nameservers"] == expected_ns
+
+    # Arbitrary editing of assigned authoritative nameservers is rejected (AWS Route 53 behavior)
+    bad_patch = client.patch(
+        f"/api/v1/hosted-zones/{zone_id}",
+        json={"nameservers": ["ns1.custom.net"]},
+    )
+    assert bad_patch.status_code == 422
+
+    # Editing zone metadata preserves assigned authoritative nameservers
+    good_patch = client.patch(
+        f"/api/v1/hosted-zones/{zone_id}",
+        json={"comment": "Updated comment"},
+    )
+    assert good_patch.status_code == 200
+    assert good_patch.json()["nameservers"] == expected_ns
+
+    # Creating, editing, and deleting an editable NS record does not alter zone nameservers
+    ns_create = client.post(
+        f"/api/v1/hosted-zones/{zone_id}/records",
+        json={
+            "name": "sub.delegation.example.com",
+            "record_type": "NS",
+            "ttl": 172800,
+            "values": ["ns1.sub-delegation.net", "ns2.sub-delegation.net"],
+        },
+    )
+    assert ns_create.status_code == 201
+    ns_record_id = ns_create.json()["id"]
+
+    ns_edit = client.patch(
+        f"/api/v1/hosted-zones/{zone_id}/records/{ns_record_id}",
+        json={"values": ["ns1.sub-delegation.net", "ns3.sub-delegation.net"], "ttl": 3600},
+    )
+    assert ns_edit.status_code == 200
+
+    detail_after_ns = client.get(f"/api/v1/hosted-zones/{zone_id}")
+    assert detail_after_ns.status_code == 200
+    assert detail_after_ns.json()["nameservers"] == expected_ns
+    assert detail_after_ns.json()["record_count"] == 1
+
+    ns_delete = client.delete(f"/api/v1/hosted-zones/{zone_id}/records/{ns_record_id}")
+    assert ns_delete.status_code == 204
+
+    detail_after_del = client.get(f"/api/v1/hosted-zones/{zone_id}")
+    assert detail_after_del.status_code == 200
+    assert detail_after_del.json()["nameservers"] == expected_ns
+    assert detail_after_del.json()["record_count"] == 0

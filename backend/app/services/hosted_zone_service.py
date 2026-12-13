@@ -5,6 +5,7 @@ import math
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.domain import deserialize_hosted_zone_nameservers
 from app.core.exceptions import AppError
 from app.db.models import HostedZone
 from app.repositories.hosted_zone_repository import HostedZoneRepository
@@ -19,6 +20,17 @@ from app.schemas.hosted_zone import (
 )
 
 
+def _deserialize_nameservers(nameservers_json: str) -> list[str]:
+    try:
+        return deserialize_hosted_zone_nameservers(nameservers_json)
+    except ValueError as exc:
+        raise AppError(
+            code="CORRUPTED_HOSTED_ZONE_DATA",
+            message="Stored hosted zone nameservers are corrupted and cannot be read.",
+            status_code=500,
+        ) from exc
+
+
 def _to_response(zone: HostedZone, record_count: int) -> HostedZoneResponse:
     return HostedZoneResponse(
         id=zone.id,
@@ -26,6 +38,7 @@ def _to_response(zone: HostedZone, record_count: int) -> HostedZoneResponse:
         name=zone.name,
         zone_type=zone.zone_type,  # type: ignore[arg-type]
         comment=zone.comment,
+        nameservers=_deserialize_nameservers(zone.nameservers_json),
         record_count=record_count,
         created_at=zone.created_at,
         updated_at=zone.updated_at,

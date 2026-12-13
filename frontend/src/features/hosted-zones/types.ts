@@ -15,6 +15,7 @@ export interface HostedZone {
   name: string;
   zone_type: HostedZoneType;
   comment: string;
+  nameservers: string[];
   record_count: number;
   created_at: string;
   updated_at: string;

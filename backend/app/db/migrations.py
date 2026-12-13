@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any
 
 from sqlalchemy import Engine
 
+from app.core.domain import generate_hosted_zone_nameservers
 from app.db.models import (
     DNS_RECORDS_CNAME_INSERT_TRIGGER_SQL,
     DNS_RECORDS_CNAME_UPDATE_TRIGGER_SQL,
@@ -23,6 +25,7 @@ CREATE TABLE hosted_zones__new (
     normalized_name VARCHAR(255) NOT NULL,
     zone_type VARCHAR(16) NOT NULL,
     comment TEXT NOT NULL,
+    nameservers_json TEXT NOT NULL,
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     PRIMARY KEY (id),
@@ -82,13 +85,44 @@ def _trigger_exists(cursor: sqlite3.Cursor, trigger_name: str) -> bool:
     return cursor.fetchone() is not None
 
 
-def _assess_migration_plan(cursor: sqlite3.Cursor) -> tuple[bool, bool, bool, bool]:
+def _get_table_columns(cursor: sqlite3.Cursor, table_name: str) -> set[str]:
+    cursor.execute(f"PRAGMA table_info({table_name})")
+    return {str(row[1]) for row in cursor.fetchall()}
+
+
+def _has_zones_missing_nameservers(cursor: sqlite3.Cursor) -> bool:
+    cursor.execute(
+        """
+        SELECT 1
+        FROM hosted_zones
+        WHERE nameservers_json IS NULL
+           OR TRIM(nameservers_json) = ''
+           OR TRIM(nameservers_json) = '[]'
+        LIMIT 1
+        """
+    )
+    return cursor.fetchone() is not None
+
+
+def _assess_migration_plan(
+    cursor: sqlite3.Cursor,
+) -> tuple[bool, bool, bool, bool, bool, bool]:
     """Inspect sqlite_master to determine which schema upgrades are required."""
     zones_ddl = _get_table_ddl(cursor, "hosted_zones")
     records_ddl = _get_table_ddl(cursor, "dns_records")
 
     has_zones = zones_ddl is not None
+    zone_columns = _get_table_columns(cursor, "hosted_zones") if has_zones else set()
+    has_nameservers_col = "nameservers_json" in zone_columns
+
     migrate_zones = has_zones and "is_valid_hosted_zone_fqdn" not in (zones_ddl or "")
+    add_zone_nameservers_col = has_zones and not migrate_zones and not has_nameservers_col
+    backfill_zone_nameservers = has_zones and (
+        migrate_zones
+        or add_zone_nameservers_col
+        or (has_nameservers_col and _has_zones_missing_nameservers(cursor))
+    )
+
     migrate_records = records_ddl is not None and (
         "is_valid_dns_record_fqdn" not in records_ddl
         or "is_valid_dns_values_json" not in records_ddl
@@ -98,7 +132,14 @@ def _assess_migration_plan(cursor: sqlite3.Cursor) -> tuple[bool, bool, bool, bo
         or not _trigger_exists(cursor, "trg_dns_records_cname_insert")
         or not _trigger_exists(cursor, "trg_dns_records_cname_update")
     )
-    return migrate_zones, migrate_records, install_cname_triggers, has_zones
+    return (
+        migrate_zones,
+        add_zone_nameservers_col,
+        backfill_zone_nameservers,
+        migrate_records,
+        install_cname_triggers,
+        has_zones,
+    )
 
 
 def _preflight_validate_rows(
@@ -188,18 +229,58 @@ def _preflight_validate_cname_rules(cursor: sqlite3.Cursor) -> None:
         )
 
 
-def _rebuild_hosted_zones(cursor: sqlite3.Cursor) -> None:
-    cursor.execute(_HOSTED_ZONES_NEW_DDL)
+def _backfill_hosted_zone_nameservers(cursor: sqlite3.Cursor) -> None:
+    """Populate deterministic Route 53-style nameservers for any hosted zone missing them."""
     cursor.execute(
         """
-        INSERT INTO hosted_zones__new (
-            id, owner_id, name, normalized_name, zone_type, comment, created_at, updated_at
-        )
-        SELECT
-            id, owner_id, name, normalized_name, zone_type, comment, created_at, updated_at
+        SELECT id
         FROM hosted_zones
+        WHERE nameservers_json IS NULL
+           OR TRIM(nameservers_json) = ''
+           OR TRIM(nameservers_json) = '[]'
         """
     )
+    zone_ids = [str(row[0]) for row in cursor.fetchall()]
+    for zone_id in zone_ids:
+        payload = json.dumps(generate_hosted_zone_nameservers(zone_id))
+        cursor.execute(
+            "UPDATE hosted_zones SET nameservers_json = ? WHERE id = ?",
+            (payload, zone_id),
+        )
+
+
+def _rebuild_hosted_zones(cursor: sqlite3.Cursor) -> None:
+    existing_columns = _get_table_columns(cursor, "hosted_zones")
+    has_nameservers_col = "nameservers_json" in existing_columns
+
+    cursor.execute(_HOSTED_ZONES_NEW_DDL)
+    if has_nameservers_col:
+        cursor.execute(
+            """
+            INSERT INTO hosted_zones__new (
+                id, owner_id, name, normalized_name, zone_type, comment,
+                nameservers_json, created_at, updated_at
+            )
+            SELECT
+                id, owner_id, name, normalized_name, zone_type, comment,
+                COALESCE(NULLIF(TRIM(nameservers_json), ''), '[]'),
+                created_at, updated_at
+            FROM hosted_zones
+            """
+        )
+    else:
+        cursor.execute(
+            """
+            INSERT INTO hosted_zones__new (
+                id, owner_id, name, normalized_name, zone_type, comment,
+                nameservers_json, created_at, updated_at
+            )
+            SELECT
+                id, owner_id, name, normalized_name, zone_type, comment,
+                '[]', created_at, updated_at
+            FROM hosted_zones
+            """
+        )
     cursor.execute("DROP TABLE hosted_zones")
     cursor.execute("ALTER TABLE hosted_zones__new RENAME TO hosted_zones")
     cursor.execute("CREATE INDEX IF NOT EXISTS ix_hosted_zones_owner_id ON hosted_zones (owner_id)")
@@ -254,8 +335,21 @@ def migrate_sqlite_schema(engine: Engine) -> bool:
         cursor = dbapi_conn.cursor()
         try:
             # Fast read-only check so already-migrated databases do not acquire write locks.
-            m_zones, m_records, m_triggers, _ = _assess_migration_plan(cursor)
-            if not m_zones and not m_records and not m_triggers:
+            (
+                m_zones,
+                m_add_ns,
+                m_backfill_ns,
+                m_records,
+                m_triggers,
+                _,
+            ) = _assess_migration_plan(cursor)
+            if (
+                not m_zones
+                and not m_add_ns
+                and not m_backfill_ns
+                and not m_records
+                and not m_triggers
+            ):
                 return False
 
             # Ensure no implicit read transaction is open before toggling PRAGMA foreign_keys.
@@ -269,10 +363,21 @@ def migrate_sqlite_schema(engine: Engine) -> bool:
                 cursor.execute("BEGIN IMMEDIATE")
                 try:
                     # Re-assess under the write lock in case a concurrent startup just migrated.
-                    migrate_zones, migrate_records, install_cname_triggers, has_zones = (
-                        _assess_migration_plan(cursor)
-                    )
-                    if not migrate_zones and not migrate_records and not install_cname_triggers:
+                    (
+                        migrate_zones,
+                        add_zone_nameservers_col,
+                        backfill_zone_nameservers,
+                        migrate_records,
+                        install_cname_triggers,
+                        has_zones,
+                    ) = _assess_migration_plan(cursor)
+                    if (
+                        not migrate_zones
+                        and not add_zone_nameservers_col
+                        and not backfill_zone_nameservers
+                        and not migrate_records
+                        and not install_cname_triggers
+                    ):
                         cursor.execute("COMMIT")
                         return False
 
@@ -287,6 +392,13 @@ def migrate_sqlite_schema(engine: Engine) -> bool:
 
                     if migrate_zones:
                         _rebuild_hosted_zones(cursor)
+                    elif add_zone_nameservers_col:
+                        cursor.execute(
+                            "ALTER TABLE hosted_zones "
+                            "ADD COLUMN nameservers_json TEXT NOT NULL DEFAULT '[]'"
+                        )
+                    if backfill_zone_nameservers:
+                        _backfill_hosted_zone_nameservers(cursor)
                     if migrate_records:
                         _rebuild_dns_records(cursor)
                     if install_cname_triggers:

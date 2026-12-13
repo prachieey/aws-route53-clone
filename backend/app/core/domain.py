@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import re
@@ -9,6 +10,7 @@ _RECORD_LABEL_RE = re.compile(r"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$")
 _MAX_FQDN_LENGTH = 253
 _MAX_LABEL_LENGTH = 63
 _MAX_VALUES_JSON_ITEMS = 100
+_ROUTE53_NS_TLDS = ("com", "net", "org", "co.uk")
 
 
 def is_ipv4_literal(value: str) -> bool:
@@ -129,3 +131,40 @@ def is_valid_dns_values_json(value: object) -> int:
     except ValueError:
         return 0
     return 1
+
+
+def generate_hosted_zone_nameservers(zone_id: str) -> list[str]:
+    """Generate 4 deterministic, Route 53-style simulated authoritative nameservers for a zone ID.
+
+    Produces one nameserver per classic Route 53 delegation TLD (``.com``, ``.net``, ``.org``,
+    ``.co.uk``) using SHA-256 of ``zone_id`` so the assignment is stable, reproducible during
+    migrations, and independent of ``dns_records``.
+    """
+    digest = hashlib.sha256(f"route53-delegation-set:{zone_id}".encode()).digest()
+    nameservers: list[str] = []
+    for idx, tld in enumerate(_ROUTE53_NS_TLDS):
+        # Use 3 distinct bytes per nameserver to derive ns-<1..2047>.awsdns-<00..63>.<tld>
+        offset = idx * 3
+        raw_ns = (digest[offset] << 8) | digest[offset + 1]
+        ns_num = (raw_ns % 2047) + 1
+        dns_num = digest[offset + 2] % 64
+        nameservers.append(f"ns-{ns_num}.awsdns-{dns_num:02d}.{tld}")
+    return nameservers
+
+
+def deserialize_hosted_zone_nameservers(raw: str) -> list[str]:
+    """Parse and validate a persisted hosted_zones.nameservers_json payload."""
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("HostedZone nameservers_json must be valid JSON.") from exc
+
+    if not isinstance(parsed, list) or len(parsed) == 0:
+        raise ValueError("HostedZone nameservers_json must be a non-empty JSON array.")
+
+    result: list[str] = []
+    for item in parsed:
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError("Each hosted zone nameserver must be a non-empty string.")
+        result.append(normalize_domain_name(item, allow_wildcard=False, allow_underscores=False))
+    return result
