@@ -6,12 +6,27 @@ An AWS Route 53-inspired DNS management console and control-plane API built with
 
 ---
 
-## Live Application & Evaluation Access
+## Live Application & Evaluator Access
 
-- **Live Console:** `https://aws-route53-clone-umber.vercel.app`
-- **Sign-In:** Open `/login` and sign in using the dedicated evaluator credentials shared separately with your assessment submission (no credentials are hardcoded in this repository or frontend bundle).
-- **Self-Service Registration:** Evaluators can also click **Create a new account** on `/login` to register an isolated account with zero preloaded resources.
-- **Permissions Model:** The backend implements standard owner-scoped accounts (there is no separate backend Admin role). Every authenticated user has full CRUD access over their own isolated Hosted Zones, DNS Records, Traffic Policies, Health Checks, Resolver Endpoints/Rules, and Profiles. The Root/IAM selector on `/login` provides AWS Console-style visual context only.
+- **Live Deployed Application:** [https://aws-route53-clone-umber.vercel.app](https://aws-route53-clone-umber.vercel.app)
+- **Live API Health Check:** [https://aws-route53-clone-umber.vercel.app/api/v1/health](https://aws-route53-clone-umber.vercel.app/api/v1/health)
+- **No Shared Credentials Needed:** Self-service account registration is enabled in production. Evaluators can create their own isolated account directly in the app and test every feature immediately without needing shared credentials.
+
+### Quick Start for Evaluators
+1. **Open the Application:** Visit [https://aws-route53-clone-umber.vercel.app](https://aws-route53-clone-umber.vercel.app) (unauthenticated visitors are directed to `/login`).
+2. **Create Your Own Account (Recommended):**
+   - On `/login`, click **Create a new account**.
+   - Enter your **Full name** (at least 2 characters), **Email address**, and **Password** (at least 8 characters), then click **Create account**.
+   - You are signed in automatically with a fresh, isolated account backed by an `HttpOnly` session cookie.
+   - *(Optional)* If separate evaluator credentials were shared with your assessment submission, you may also sign in directly on `/login` using those credentials.
+3. **Explore Core Features:**
+   - Use the left navigation sidebar to open **Hosted zones**, click **Create hosted zone** to create a public or private zone, then click the zone name to create, search, filter, edit, import/export, and delete DNS records across all 9 supported types (`A`, `AAAA`, `CNAME`, `TXT`, `MX`, `NS`, `PTR`, `SRV`, `CAA`).
+   - Reload the browser at any point to verify persistent session restoration and SQLite data persistence.
+4. **Log Out & Log Back In:**
+   - **Log out:** Click your **Account menu** (your display name in the top-right header bar) and select **Sign out**. This revokes the server-side session and clears the session cookie.
+   - **Log in again:** On `/login`, enter your registered **Email address** and **Password**, then click **Sign in**.
+
+> **Permissions & Hosting Note:** The backend implements owner-scoped accounts (every authenticated user has full CRUD access over their own isolated Hosted Zones, DNS Records, and simulated Route 53 resources; the Root/IAM selector on `/login` provides AWS Console-style visual context only). If the free-tier backend has been idle, the first request may take a few seconds to wake up.
 
 ---
 
@@ -86,11 +101,15 @@ Start the FastAPI development server:
 uvicorn app.main:app --reload --port 8000
 ```
 
-Verify the health endpoint:
+Verify the health endpoint and interactive FastAPI API documentation:
 
 ```bash
 curl http://localhost:8000/api/v1/health
 ```
+
+- **Interactive Swagger UI:** `http://localhost:8000/docs`
+- **ReDoc:** `http://localhost:8000/redoc`
+- **OpenAPI JSON Schema:** `http://localhost:8000/openapi.json`
 
 ### 2. Frontend (`frontend/`)
 
@@ -212,6 +231,9 @@ The persistent SQLite database (`backend/data/route53.db`) enforces `PRAGMA fore
 ---
 
 ## REST API Reference (`/api/v1`)
+
+- **Local Interactive API Docs:** Swagger UI at `http://localhost:8000/docs`, ReDoc at `http://localhost:8000/redoc`, OpenAPI JSON at `http://localhost:8000/openapi.json`.
+- **Live Production API Base:** `https://aws-route53-clone-umber.vercel.app/api/v1` (proxied same-origin to the FastAPI backend; e.g., `GET https://aws-route53-clone-umber.vercel.app/api/v1/health`). Interactive `/docs` is served directly by FastAPI during local development and is not exposed through the Vercel `/api/v1/*` proxy.
 
 All Hosted Zone and DNS Record endpoints require an authenticated `HttpOnly` session cookie (`401 UNAUTHORIZED` otherwise) and are strictly scoped to the authenticated owner (`404` on missing or cross-owner resources to prevent IDOR).
 
