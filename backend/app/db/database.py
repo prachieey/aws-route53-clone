@@ -47,9 +47,20 @@ def _configure_sqlite_connection(dbapi_connection: Any, _connection_record: Any)
         cursor.close()
 
 
+def normalize_database_url(database_url: str) -> str:
+    """Normalize PostgreSQL URLs to use the psycopg v3 SQLAlchemy driver."""
+    stripped = database_url.strip()
+    if stripped.startswith("postgres://"):
+        return "postgresql+psycopg://" + stripped[len("postgres://") :]
+    if stripped.startswith("postgresql://"):
+        return "postgresql+psycopg://" + stripped[len("postgresql://") :]
+    return stripped
+
+
 def create_db_engine(database_url: str) -> Engine:
-    """Create a SQLAlchemy engine configured for SQLite with FK enforcement and WAL mode."""
-    url = make_url(database_url)
+    """Create a SQLAlchemy engine for SQLite (local) or PostgreSQL (production)."""
+    normalized_url = normalize_database_url(database_url)
+    url = make_url(normalized_url)
     engine_kwargs: dict[str, Any] = {"future": True}
 
     if url.drivername.startswith("sqlite"):
@@ -63,8 +74,11 @@ def create_db_engine(database_url: str) -> Engine:
             if not db_path.is_absolute():
                 db_path = Path.cwd() / db_path
             db_path.parent.mkdir(parents=True, exist_ok=True)
+    elif url.drivername.startswith("postgresql"):
+        engine_kwargs["pool_pre_ping"] = True
+        engine_kwargs["pool_recycle"] = 300
 
-    engine = create_engine(database_url, **engine_kwargs)
+    engine = create_engine(normalized_url, **engine_kwargs)
 
     if url.drivername.startswith("sqlite"):
         event.listen(engine, "connect", _configure_sqlite_connection)

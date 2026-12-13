@@ -109,7 +109,7 @@ The console is available at `http://localhost:3000`.
 | `APP_NAME` | `AWS Route 53 Clone API` | Service display name |
 | `APP_ENV` | `development` | Runtime environment (`development`, `test`, `production`) |
 | `API_V1_PREFIX` | `/api/v1` | Versioned API path prefix |
-| `DATABASE_URL` | `sqlite:///./data/route53.db` | SQLite database connection URL |
+| `DATABASE_URL` | `sqlite:///./data/route53.db` | Database connection URL (SQLite locally or PostgreSQL/Neon in production) |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed CORS origins |
 | `SESSION_COOKIE_NAME` | `route53_session` | Session cookie name |
 | `SESSION_TTL_HOURS` | `24` | Session lifetime in hours |
@@ -123,7 +123,17 @@ The console is available at `http://localhost:3000`.
 ### Frontend (`frontend/.env.example`)
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000/api/v1` | Base URL for backend REST API requests |
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000/api/v1` | Client-side base URL for backend REST API requests. Use `http://localhost:8000/api/v1` for direct local development, or `/api/v1` in production when routing through the Next.js same-origin rewrite proxy. |
+| `BACKEND_API_ORIGIN` | _(unset)_ | Server-side origin used by `frontend/next.config.ts` to proxy `/api/v1/:path*` to the FastAPI backend (for example, `https://<your-backend-service>.onrender.com`). Only needed when using the same-origin proxy (`NEXT_PUBLIC_API_BASE_URL="/api/v1"`). Must use `https://` when `APP_ENV=production`. |
+| `APP_ENV` | `development` | Runtime environment (`development`, `test`, `production`). When set to `production`, `frontend/next.config.ts` rejects any non-HTTPS `BACKEND_API_ORIGIN`. |
+
+### Deployment Configuration (Vercel Frontend + FastAPI Backend + PostgreSQL/Neon)
+- **Local Development (direct API):** Set `NEXT_PUBLIC_API_BASE_URL="http://localhost:8000/api/v1"` and leave `BACKEND_API_ORIGIN` unset. The browser calls FastAPI directly on `localhost:8000`.
+- **Production Same-Origin Proxy (recommended for Vercel + external backend):** Because authentication uses `HttpOnly`, `SameSite=Lax` session cookies, serving the frontend and API on the same origin avoids cross-site cookie restrictions:
+  - Set `NEXT_PUBLIC_API_BASE_URL="/api/v1"` (baked into the client bundle so browser requests hit the Vercel origin).
+  - Set `BACKEND_API_ORIGIN="https://<your-backend-service>.onrender.com"` (read server-side by `frontend/next.config.ts` to rewrite `/api/v1/:path*` to `${BACKEND_API_ORIGIN}/api/v1/:path*`).
+  - Set `APP_ENV="production"` on both frontend and backend. In production, `frontend/next.config.ts` enforces that `BACKEND_API_ORIGIN` uses `https://` and rejects `http://` origins.
+  - On the backend, set `DATABASE_URL` to your PostgreSQL/Neon connection string (with `?sslmode=require`), `COOKIE_SECURE=true`, and `CORS_ORIGINS` to your deployed frontend origin(s).
 
 ---
 
@@ -135,6 +145,17 @@ source .venv/bin/activate
 pytest -v
 ruff check .
 ruff format --check .
+```
+
+#### Optional Live PostgreSQL Integration Tests (Disposable Test DB Only)
+`backend/tests/integration/test_postgres_live.py` verifies PostgreSQL validation functions, table `CHECK` constraints, `INSERT`/`UPDATE` CNAME triggers, and concurrent CNAME conflict locking against a live PostgreSQL instance.
+
+> **Database Safety Requirement:** Never run live integration tests against the production Neon database. Always use a **dedicated disposable PostgreSQL test database** (prefer a separate Neon test branch and a database name containing `test`, such as `route53_test` or `neondb_test`). The test suite refuses to run if `APP_ENV=production`, if `TEST_POSTGRES_IS_DISPOSABLE=1` is not explicitly set, if the target database name does not contain `test`, or if `TEST_POSTGRES_URL` points to the same database as `DATABASE_URL`.
+
+```bash
+TEST_POSTGRES_URL="postgresql://<user>:<password>@<disposable-test-branch-host>/route53_test?sslmode=require" \
+TEST_POSTGRES_IS_DISPOSABLE=1 \
+pytest tests/integration/test_postgres_live.py -v
 ```
 
 ### Frontend (`frontend/`)
