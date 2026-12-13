@@ -331,6 +331,77 @@ describe("Authentication Flow", () => {
       })
     );
   });
+
+  it("validates and submits the account registration flow", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(authApi, "getCurrentUser").mockRejectedValue(
+      new ApiError(401, { code: "UNAUTHORIZED", message: "Auth required" })
+    );
+    const registerSpy = vi.spyOn(authApi, "registerRequest").mockResolvedValue({
+      user: {
+        id: "user-eval",
+        email: "evaluator@example.com",
+        full_name: "Route 53 Evaluator",
+        created_at: "2026-01-02T00:00:00Z",
+      },
+      expires_at: "2026-01-03T00:00:00Z",
+    });
+    const onSuccess = vi.fn();
+
+    render(
+      <AuthProvider>
+        <LoginForm onSuccess={onSuccess} />
+      </AuthProvider>
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Create a new account" })
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Create account" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveAttribute(
+      "autocomplete",
+      "new-password"
+    );
+
+    // Submit empty registration form -> validation errors
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(
+      screen.getByText("Full name must be at least 2 characters.")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Email address is required.")).toBeInTheDocument();
+    expect(screen.getByText("Password is required.")).toBeInTheDocument();
+    expect(registerSpy).not.toHaveBeenCalled();
+
+    // Short password -> rejected
+    await user.type(screen.getByLabelText(/Full name/i), "Route 53 Evaluator");
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "evaluator@example.com"
+    );
+    await user.type(screen.getByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(
+      screen.getByText("Password must be at least 8 characters.")
+    ).toBeInTheDocument();
+    expect(registerSpy).not.toHaveBeenCalled();
+
+    // Valid password -> submits registration
+    await user.clear(screen.getByLabelText("Password"));
+    await user.type(screen.getByLabelText("Password"), "StrongPass!2026");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    await waitFor(() =>
+      expect(registerSpy).toHaveBeenCalledWith({
+        email: "evaluator@example.com",
+        full_name: "Route 53 Evaluator",
+        password: "StrongPass!2026",
+      })
+    );
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
 });
 
 interface Deferred<T> {

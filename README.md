@@ -6,6 +6,15 @@ An AWS Route 53-inspired DNS management console and control-plane API built with
 
 ---
 
+## Live Application & Evaluation Access
+
+- **Live Console:** `https://aws-route53-clone-umber.vercel.app`
+- **Sign-In:** Open `/login` and sign in using the dedicated evaluator credentials shared separately with your assessment submission (no credentials are hardcoded in this repository or frontend bundle).
+- **Self-Service Registration:** Evaluators can also click **Create a new account** on `/login` to register an isolated account with zero preloaded resources.
+- **Permissions Model:** The backend implements standard owner-scoped accounts (there is no separate backend Admin role). Every authenticated user has full CRUD access over their own isolated Hosted Zones, DNS Records, Traffic Policies, Health Checks, Resolver Endpoints/Rules, and Profiles. The Root/IAM selector on `/login` provides AWS Console-style visual context only.
+
+---
+
 ## Architecture Overview
 
 The repository is organized into two independent workspaces communicating over a versioned REST API (`/api/v1`):

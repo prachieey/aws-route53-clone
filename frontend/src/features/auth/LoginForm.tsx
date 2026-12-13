@@ -279,7 +279,11 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           type="email"
           autoComplete="email"
           placeholder={
-            userType === "root" ? "admin@route53.local" : "iam-user@route53.local"
+            mode === "register"
+              ? "you@example.com"
+              : userType === "root"
+                ? "admin@route53.local"
+                : "iam-user@route53.local"
           }
           value={email}
           disabled={isSubmitting}
@@ -297,7 +301,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             label="Password"
             name="password"
             type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
+            autoComplete={
+              mode === "register" ? "new-password" : "current-password"
+            }
             placeholder="Enter your password"
             value={password}
             disabled={isSubmitting}
@@ -363,7 +369,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         <div className="flex items-start gap-2 border-t border-[#eaeded] pt-3.5 text-[12px] leading-4 text-[#545b64]">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
-            Local mock authentication secured via HttpOnly session cookies.
+            Mock authentication secured via HttpOnly session cookies.
           </span>
         </div>
       </form>
