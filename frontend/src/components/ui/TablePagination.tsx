@@ -126,7 +126,7 @@ export function TablePagination({
             Previous
           </Button>
 
-          <div className="flex items-center gap-0.5" role="list" aria-label="Page numbers">
+          <div className="flex items-center gap-0.5" aria-label="Page numbers">
             {pageTokens.map((token) =>
               typeof token === "number" ? (
                 <button

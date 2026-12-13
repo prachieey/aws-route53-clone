@@ -498,7 +498,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
                 </div>
               </div>
             </dl>
-            <div className="border-t border-[#eaeded] px-5 py-3">
+            <dl className="border-t border-[#eaeded] px-5 py-3">
               <dt className="text-[12px] font-semibold text-[#545b64]">
                 Description
               </dt>
@@ -507,7 +507,7 @@ export function HostedZoneDetailView({ zoneId }: HostedZoneDetailViewProps) {
                   <span className="text-[#687078]">-</span>
                 )}
               </dd>
-            </div>
+            </dl>
             <div
               aria-label="Hosted zone name servers"
               className="border-t border-[#eaeded] px-5 py-4"

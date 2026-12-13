@@ -242,6 +242,10 @@ export function ResolverView() {
         void fetchRules();
       }
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        void refreshSession();
+        return;
+      }
       toast.error(
         "Delete failed",
         error instanceof ApiError ? error.message : "Please try again."

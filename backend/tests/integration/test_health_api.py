@@ -28,6 +28,23 @@ def test_health_endpoint_returns_ok(client: TestClient) -> None:
     }
 
 
+def test_health_endpoint_returns_503_degraded_when_db_unavailable(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api.v1 import health as health_module
+
+    monkeypatch.setattr(health_module, "check_database_connection", lambda _db: False)
+    response = client.get("/api/v1/health")
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "degraded",
+        "service": "AWS Route 53 Clone API",
+        "environment": "test",
+        "database": "unavailable",
+    }
+
+
 def test_sqlite_pragmas_enabled(client: TestClient) -> None:
     session_factory = client.app.state.session_factory
     with session_factory() as session:

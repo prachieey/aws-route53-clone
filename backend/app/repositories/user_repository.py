@@ -49,6 +49,10 @@ class UserRepository:
     def update_password_hash(self, user: User, password_hash: str) -> User:
         user.password_hash = password_hash
         self._db.add(user)
-        self._db.commit()
-        self._db.refresh(user)
+        try:
+            self._db.commit()
+            self._db.refresh(user)
+        except SQLAlchemyError:
+            self._db.rollback()
+            raise
         return user

@@ -187,3 +187,35 @@ back        IN A 203.0.113.6
     assert by_key[("v2.api.sub.example.com", "A")].values == ["203.0.113.4"]
     assert by_key[("v3.api.sub.example.com", "A")].values == ["203.0.113.5"]
     assert by_key[("back.example.com", "A")].values == ["203.0.113.6"]
+
+
+def test_bind_post_grouping_invalid_cname_is_preserved_in_records_and_unknown_directives_warn() -> (
+    None
+):
+    zone_text = """
+$ORIGIN example.com.
+$ORIGIN2 ignored.example.com.
+$TTL 300
+$TTL_CUSTOM 600
+alias   IN CNAME target1.example.net.
+alias   IN CNAME target2.example.net.
+ok      IN A     203.0.113.9
+"""
+    result = parse_bind_zone_file(zone_text, "example.com")
+    assert any("$ORIGIN2" in w for w in result.warnings)
+    assert any("$TTL_CUSTOM" in w for w in result.warnings)
+    assert len(result.errors) == 1
+
+    by_key = {(rec.name, rec.record_type): rec for rec in result.records}
+    assert ("alias.example.com", "CNAME") in by_key
+    assert by_key[("alias.example.com", "CNAME")].status == "invalid"
+    assert by_key[("ok.example.com", "A")].status == "valid"
+
+    rendered = render_bind_zone_file(
+        zone_id="Z123",
+        zone_name="example.com",
+        zone_type="public",
+        records=[("ok.example.com", "A", 300, ["203.0.113.9"], "line1\r\nline2")],
+    )
+    assert "\r" not in rendered
+    assert "; line1  line2" in rendered

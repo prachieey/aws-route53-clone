@@ -241,6 +241,10 @@ export function ProfilesView() {
         void fetchProfiles();
       }
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        void refreshSession();
+        return;
+      }
       toast.error(
         "Failed to delete profile",
         error instanceof ApiError ? error.message : "Please try again."

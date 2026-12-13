@@ -97,5 +97,8 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 def check_database_connection(session: Session) -> bool:
     """Execute a lightweight SQLite connectivity check."""
-    result = session.execute(text("SELECT 1")).scalar_one()
-    return result == 1
+    try:
+        result = session.execute(text("SELECT 1")).scalar_one()
+        return result == 1
+    except Exception:
+        return False

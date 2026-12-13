@@ -151,6 +151,8 @@ class HealthCheckRepository:
             hc.name = name
         if protocol is not None:
             hc.protocol = protocol
+            if hc.protocol == "TCP":
+                hc.path = ""
         if endpoint is not None:
             hc.endpoint = endpoint
         if port is not None:

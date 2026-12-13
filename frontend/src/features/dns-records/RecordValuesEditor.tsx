@@ -13,6 +13,7 @@ export interface RecordValuesEditorProps {
   disabled?: boolean;
   onChange: (nextRows: RecordValueRow[]) => void;
   onClearRowError: (index: number) => void;
+  onRemoveRowError?: (index: number) => void;
 }
 
 const SIMPLE_META: Record<
@@ -65,6 +66,7 @@ export function RecordValuesEditor({
   disabled = false,
   onChange,
   onClearRowError,
+  onRemoveRowError,
 }: RecordValuesEditorProps) {
   const canAddMore = recordType !== "CNAME" && rows.length < MAX_RECORD_VALUES;
 
@@ -79,7 +81,11 @@ export function RecordValuesEditor({
       return;
     }
     onChange(rows.filter((_, i) => i !== index));
-    onClearRowError(index);
+    if (onRemoveRowError) {
+      onRemoveRowError(index);
+    } else {
+      onClearRowError(index);
+    }
   };
 
   const addRow = () => {

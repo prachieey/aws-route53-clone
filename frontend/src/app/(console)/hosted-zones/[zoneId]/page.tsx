@@ -8,5 +8,11 @@ export default async function HostedZoneDetailPage({
   params,
 }: HostedZoneDetailPageProps) {
   const { zoneId } = await params;
-  return <HostedZoneDetailView zoneId={decodeURIComponent(zoneId)} />;
+  let decodedZoneId = zoneId;
+  try {
+    decodedZoneId = decodeURIComponent(zoneId);
+  } catch {
+    // Keep raw zoneId if percent-encoding is malformed; detail view will render 404 state.
+  }
+  return <HostedZoneDetailView zoneId={decodedZoneId} />;
 }

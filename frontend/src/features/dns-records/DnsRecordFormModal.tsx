@@ -36,15 +36,15 @@ export interface DnsRecordFormModalProps {
 }
 
 const RECORD_TYPE_DESCRIPTIONS: Record<DnsRecordType, string> = {
-  A: "A – Routes traffic to an IPv4 address and some AWS resources",
-  AAAA: "AAAA – Routes traffic to an IPv6 address and some AWS resources",
-  CNAME: "CNAME – Routes traffic to another domain name",
-  TXT: "TXT – Used to verify email senders and for application-specific values",
-  MX: "MX – Specifies mail servers",
-  NS: "NS – Name servers for a hosted zone",
-  PTR: "PTR – Maps an IP address to a domain name",
-  SRV: "SRV – Application-specific values that identify servers",
-  CAA: "CAA – Restricts CAs that can create SSL/TLS certificates",
+  A: "A – IPv4 address",
+  AAAA: "AAAA – IPv6 address",
+  CNAME: "CNAME – Canonical name",
+  TXT: "TXT – Text / SPF / DKIM",
+  MX: "MX – Mail exchange",
+  NS: "NS – Name server",
+  PTR: "PTR – Pointer record",
+  SRV: "SRV – Service locator",
+  CAA: "CAA – Certification authority",
 };
 
 const RECORD_TYPE_OPTIONS = SUPPORTED_DNS_RECORD_TYPES.map((type) => ({
@@ -301,27 +301,39 @@ export function DnsRecordFormModal({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <Input
-              label="Record name"
-              name="record_name"
-              placeholder="e.g., www (or @)"
-              helperText={`Leave blank or enter "@" for zone apex (${zoneName}), or enter a subdomain / full FQDN.`}
-              value={nameInput}
-              disabled={isSubmitting}
-              error={fieldErrors.name}
-              rightAdornment={
-                <span className="max-w-36 truncate border-l border-[#d5dbdb] pl-2 font-mono text-[12px] text-[#545b64]">
-                  .{zoneName}
-                </span>
-              }
-              className="pr-40"
-              onChange={(event) => {
-                setNameInput(event.target.value);
-                if (fieldErrors.name) {
-                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                }
-              }}
-            />
+            {(() => {
+              const trimmedName = nameInput.trim().toLowerCase().replace(/\.$/, "");
+              const lowerZone = zoneName.trim().toLowerCase().replace(/\.$/, "");
+              const hideZoneSuffix =
+                trimmedName === "@" ||
+                trimmedName === lowerZone ||
+                trimmedName.endsWith(`.${lowerZone}`);
+              return (
+                <Input
+                  label="Record name"
+                  name="record_name"
+                  placeholder="e.g., www (or @)"
+                  helperText={`Leave blank or enter "@" for zone apex (${zoneName}), or enter a subdomain / full FQDN.`}
+                  value={nameInput}
+                  disabled={isSubmitting}
+                  error={fieldErrors.name}
+                  rightAdornment={
+                    hideZoneSuffix ? undefined : (
+                      <span className="max-w-36 truncate border-l border-[#d5dbdb] pl-2 font-mono text-[12px] text-[#545b64]">
+                        .{zoneName}
+                      </span>
+                    )
+                  }
+                  className={hideZoneSuffix ? "" : "pr-40"}
+                  onChange={(event) => {
+                    setNameInput(event.target.value);
+                    if (fieldErrors.name) {
+                      setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                    }
+                  }}
+                />
+              );
+            })()}
           </div>
 
           <Select
@@ -357,6 +369,24 @@ export function DnsRecordFormModal({
               const copy = { ...prev };
               delete copy[idx];
               return copy;
+            })
+          }
+          onRemoveRowError={(removedIdx) =>
+            setRowErrors((prev) => {
+              const entries = Object.entries(prev);
+              if (entries.length === 0) {
+                return prev;
+              }
+              const shifted: Record<number, string> = {};
+              for (const [key, message] of entries) {
+                const numericKey = Number(key);
+                if (numericKey < removedIdx) {
+                  shifted[numericKey] = message;
+                } else if (numericKey > removedIdx) {
+                  shifted[numericKey - 1] = message;
+                }
+              }
+              return shifted;
             })
           }
         />

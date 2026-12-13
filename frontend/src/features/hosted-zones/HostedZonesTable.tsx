@@ -84,7 +84,7 @@ export function HostedZonesTable({
       render: (zone) => (
         <Link
           href={`/hosted-zones/${encodeURIComponent(zone.id)}`}
-          className="text-[13px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          className="whitespace-nowrap text-[13px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
         >
           {zone.name}
         </Link>

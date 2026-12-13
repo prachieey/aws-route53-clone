@@ -327,10 +327,10 @@ def parse_bind_zone_file(
     rr_count = 0
 
     for line_num, text, had_leading_ws in logical_lines:
-        upper_text = text.upper()
+        first_token = text.split(None, 1)[0].upper() if text.strip() else ""
 
         # Directives
-        if upper_text.startswith("$ORIGIN"):
+        if first_token == "$ORIGIN":
             parts = text.split()
             if len(parts) != 2:
                 result.errors.append(
@@ -360,7 +360,7 @@ def parse_bind_zone_file(
                 )
             continue
 
-        if upper_text.startswith("$TTL"):
+        if first_token == "$TTL":
             parts = text.split()
             if len(parts) < 2:
                 result.errors.append(
@@ -563,6 +563,7 @@ def parse_bind_zone_file(
                     message=str(exc),
                 )
             )
+            result.records.append(entry)
             continue
 
         types_at_name = names_with_types.get(entry.name, set())
@@ -630,7 +631,7 @@ def render_bind_zone_file(
     for name, record_type, ttl, values, comment in records:
         owner = f"{name}." if not name.endswith(".") else name
         if comment:
-            clean_comment = comment.replace("\n", " ").strip()
+            clean_comment = comment.replace("\r", " ").replace("\n", " ").strip()
             lines.append(f"; {clean_comment}")
         for val in values:
             rdata = _format_bind_rdata_value(record_type, val)

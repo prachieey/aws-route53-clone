@@ -482,9 +482,9 @@ export default function LoginPage() {
       </header>
 
       {/* Main Content: Upper-center AWS logo + 2-column Sign-in & AWS Console Banner */}
-      <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-4 pt-2 pb-10 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-4 pt-1 pb-6 sm:px-6">
         {/* AWS Logo placed near upper center */}
-        <div className="mb-8 flex justify-center">
+        <div className="mb-5 flex justify-center">
           <AwsSignInLogo />
         </div>
 
@@ -521,7 +521,7 @@ export default function LoginPage() {
       </main>
 
       {/* AWS Sign-In Page Footer */}
-      <footer className="mx-auto w-full max-w-[1040px] border-t border-[#eaeded] bg-white px-6 py-5 text-[12px] text-[#545b64]">
+      <footer className="mx-auto w-full max-w-[1040px] border-t border-[#eaeded] bg-white px-6 py-3.5 text-[12px] text-[#545b64]">
         <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
           <p className="text-[#545b64]">
             Local Route 53 Clone &middot; Mock Authentication (SQLite HttpOnly

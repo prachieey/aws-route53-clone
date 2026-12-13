@@ -28,7 +28,7 @@ export function Input({
 
   const describedBy = [
     error ? errorId : null,
-    helperText ? helperId : null,
+    helperText && !error ? helperId : null,
   ]
     .filter(Boolean)
     .join(" ");

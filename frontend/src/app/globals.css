@@ -259,6 +259,14 @@ pre,
   color: #7d8998;
 }
 
+.dark .disabled\:bg-\[\#f2f3f3\]:disabled {
+  background-color: #111822;
+}
+
+.dark .disabled\:border-\[\#d5dbdb\]:disabled {
+  border-color: #2a3644;
+}
+
 .dark select option {
   background-color: #161d26;
   color: #fbfbfb;
