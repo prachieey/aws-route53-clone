@@ -16,10 +16,6 @@ from app.db import models as _models  # noqa: F401
 from app.db.database import Base, create_db_engine, create_session_factory
 from app.db.migrations import migrate_sqlite_schema
 from app.db.models import utc_now
-from app.db.postgres_schema import (
-    ensure_postgres_cname_trigger,
-    ensure_postgres_validation_functions,
-)
 from app.db.seed import seed_demo_user
 from app.repositories.session_repository import SessionRepository
 from app.schemas.common import ErrorResponse
@@ -46,10 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         try:
-            ensure_postgres_validation_functions(engine)
             Base.metadata.create_all(bind=engine)
             migrate_sqlite_schema(engine)
-            ensure_postgres_cname_trigger(engine)
             with session_factory() as db:
                 seed_demo_user(db, resolved_settings)
                 SessionRepository(db).delete_expired(utc_now())

@@ -118,7 +118,7 @@ The console is available at `http://localhost:3000`.
 | `APP_NAME` | `AWS Route 53 Clone API` | Service display name |
 | `APP_ENV` | `development` | Runtime environment (`development`, `test`, `production`) |
 | `API_V1_PREFIX` | `/api/v1` | Versioned API path prefix |
-| `DATABASE_URL` | `sqlite:///./data/route53.db` | Database connection URL (SQLite locally or PostgreSQL/Neon in production) |
+| `DATABASE_URL` | `sqlite:///./data/route53.db` | SQLite database connection URL (local persistent file; non-SQLite URLs are rejected) |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed CORS origins |
 | `SESSION_COOKIE_NAME` | `route53_session` | Session cookie name |
 | `SESSION_TTL_HOURS` | `24` | Session lifetime in hours |
@@ -136,13 +136,14 @@ The console is available at `http://localhost:3000`.
 | `BACKEND_API_ORIGIN` | _(unset)_ | Server-side origin used by `frontend/next.config.ts` to proxy `/api/v1/:path*` to the FastAPI backend (for example, `https://<your-backend-service>.onrender.com`). Only needed when using the same-origin proxy (`NEXT_PUBLIC_API_BASE_URL="/api/v1"`). Must use `https://` when `APP_ENV=production`. |
 | `APP_ENV` | `development` | Runtime environment (`development`, `test`, `production`). When set to `production`, `frontend/next.config.ts` rejects any non-HTTPS `BACKEND_API_ORIGIN`. |
 
-### Deployment Configuration (Vercel Frontend + FastAPI Backend + PostgreSQL/Neon)
-- **Local Development (direct API):** Set `NEXT_PUBLIC_API_BASE_URL="http://localhost:8000/api/v1"` and leave `BACKEND_API_ORIGIN` unset. The browser calls FastAPI directly on `localhost:8000`.
-- **Production Same-Origin Proxy (recommended for Vercel + external backend):** Because authentication uses `HttpOnly`, `SameSite=Lax` session cookies, serving the frontend and API on the same origin avoids cross-site cookie restrictions:
-  - Set `NEXT_PUBLIC_API_BASE_URL="/api/v1"` (baked into the client bundle so browser requests hit the Vercel origin).
-  - Set `BACKEND_API_ORIGIN="https://<your-backend-service>.onrender.com"` (read server-side by `frontend/next.config.ts` to rewrite `/api/v1/:path*` to `${BACKEND_API_ORIGIN}/api/v1/:path*`).
+### Deployment Configuration & SQLite Persistence Notes
+- **Local Development (direct API, persistent SQLite):** Set `NEXT_PUBLIC_API_BASE_URL="http://localhost:8000/api/v1"` and leave `BACKEND_API_ORIGIN` unset. The browser calls FastAPI directly on `localhost:8000`, and all data persists locally in `backend/data/route53.db` across backend restarts.
+- **Same-Origin Proxy (Vercel Frontend + External FastAPI Backend):** Because authentication uses `HttpOnly`, `SameSite=Lax` session cookies, serving the frontend and API on the same origin avoids cross-site cookie restrictions:
+  - Set `NEXT_PUBLIC_API_BASE_URL="/api/v1"` (baked into the client bundle so browser requests hit the frontend origin).
+  - Set `BACKEND_API_ORIGIN="https://<your-backend-host>"` (read server-side by `frontend/next.config.ts` to rewrite `/api/v1/:path*` to `${BACKEND_API_ORIGIN}/api/v1/:path*`).
   - Set `APP_ENV="production"` on both frontend and backend. In production, `frontend/next.config.ts` enforces that `BACKEND_API_ORIGIN` uses `https://` and rejects `http://` origins.
-  - On the backend, set `DATABASE_URL` to your PostgreSQL/Neon connection string (with `?sslmode=require`), `COOKIE_SECURE=true`, and `CORS_ORIGINS` to your deployed frontend origin(s).
+  - On the backend, set `DATABASE_URL="sqlite:///./data/route53.db"` (or an absolute path on a persistent filesystem), `COOKIE_SECURE=true`, and `CORS_ORIGINS` to your deployed frontend origin(s).
+- **Important Free-Tier Hosting Caveat for SQLite:** Free serverless and container tiers (such as **Vercel Hobby** and **Render Free Web Services**) provide **ephemeral filesystems** only—local SQLite files are wiped on redeploys, restarts, or idle spin-downs. Persistent SQLite storage in production requires a host with a persistent local filesystem or attached volume; do not rely on free ephemeral tiers for durable SQLite persistence.
 
 ---
 
@@ -154,17 +155,6 @@ source .venv/bin/activate
 pytest -v
 ruff check .
 ruff format --check .
-```
-
-#### Optional Live PostgreSQL Integration Tests (Disposable Test DB Only)
-`backend/tests/integration/test_postgres_live.py` verifies PostgreSQL validation functions, table `CHECK` constraints, `INSERT`/`UPDATE` CNAME triggers, and concurrent CNAME conflict locking against a live PostgreSQL instance.
-
-> **Database Safety Requirement:** Never run live integration tests against the production Neon database. Always use a **dedicated disposable PostgreSQL test database** (prefer a separate Neon test branch and a database name containing `test`, such as `route53_test` or `neondb_test`). The test suite refuses to run if `APP_ENV=production`, if `TEST_POSTGRES_IS_DISPOSABLE=1` is not explicitly set, if the target database name does not contain `test`, or if `TEST_POSTGRES_URL` points to the same database as `DATABASE_URL`.
-
-```bash
-TEST_POSTGRES_URL="postgresql://<user>:<password>@<disposable-test-branch-host>/route53_test?sslmode=require" \
-TEST_POSTGRES_IS_DISPOSABLE=1 \
-pytest tests/integration/test_postgres_live.py -v
 ```
 
 ### Frontend (`frontend/`)

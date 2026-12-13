@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import text
 
 from app.core.config import Settings
+from app.core.domain import is_valid_dns_values_json
+from app.db.database import create_db_engine, validate_sqlite_database_url
 from app.main import create_app
 
 
@@ -49,3 +53,60 @@ def test_create_app_rejects_wildcard_cors_at_startup(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="Wildcard or empty CORS_ORIGINS"):
         create_app(settings=bypassed)
+
+
+@pytest.mark.parametrize(
+    "invalid_url",
+    [
+        "",
+        "   ",
+        "postgresql://user:pass@ep-demo.neon.tech/neondb?sslmode=require",
+        "postgres://user:pass@localhost:5432/route53",
+        "postgresql+psycopg://user:pass@localhost:5432/route53",
+        "mysql+pymysql://user:pass@localhost:3306/route53",
+    ],
+)
+def test_database_url_rejects_non_sqlite_schemes(invalid_url: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(database_url=invalid_url)
+    with pytest.raises(ValueError):
+        validate_sqlite_database_url(invalid_url)
+    with pytest.raises(ValueError):
+        create_db_engine(invalid_url)
+
+
+def test_create_db_engine_configures_sqlite_pragmas_and_udfs(tmp_path: Path) -> None:
+    db_file = tmp_path / "nested" / "route53.db"
+    engine = create_db_engine(f"sqlite:///{db_file}")
+    try:
+        assert engine.dialect.name == "sqlite"
+        assert db_file.parent.exists()
+        with engine.connect() as conn:
+            assert conn.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
+            assert str(conn.execute(text("PRAGMA journal_mode")).scalar_one()).lower() == "wal"
+            assert (
+                conn.execute(text("SELECT is_valid_hosted_zone_fqdn('example.com')")).scalar_one()
+                == 1
+            )
+            assert (
+                conn.execute(text("SELECT is_valid_dns_record_fqdn('*.example.com')")).scalar_one()
+                == 1
+            )
+            assert (
+                conn.execute(
+                    text("""SELECT is_valid_dns_values_json('["1.2.3.4"]')""")
+                ).scalar_one()
+                == 1
+            )
+            assert (
+                conn.execute(text("""SELECT is_valid_dns_values_json('[""]')""")).scalar_one() == 0
+            )
+    finally:
+        engine.dispose()
+
+
+def test_dns_values_json_rejects_whitespace_entries() -> None:
+    assert is_valid_dns_values_json(json.dumps(["1.2.3.4"])) == 1
+    assert is_valid_dns_values_json(json.dumps([""])) == 0
+    assert is_valid_dns_values_json(json.dumps(["   \t\n  "])) == 0
+    assert is_valid_dns_values_json(json.dumps(["1.2.3.4", "\u00a0\u3000"])) == 0

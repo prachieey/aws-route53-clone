@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     demo_user_password: str = Field(default="")
     demo_user_name: str = Field(default="Route 53 Admin")
 
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: str) -> str:
+        from app.db.database import validate_sqlite_database_url
+
+        return validate_sqlite_database_url(value)
+
     @field_validator("cors_origins")
     @classmethod
     def validate_cors_origins(cls, value: str) -> str:

@@ -47,42 +47,46 @@ def _configure_sqlite_connection(dbapi_connection: Any, _connection_record: Any)
         cursor.close()
 
 
-def normalize_database_url(database_url: str) -> str:
-    """Normalize PostgreSQL URLs to use the psycopg v3 SQLAlchemy driver."""
+def validate_sqlite_database_url(database_url: str) -> str:
+    """Validate and return a SQLite SQLAlchemy database URL."""
     stripped = database_url.strip()
-    if stripped.startswith("postgres://"):
-        return "postgresql+psycopg://" + stripped[len("postgres://") :]
-    if stripped.startswith("postgresql://"):
-        return "postgresql+psycopg://" + stripped[len("postgresql://") :]
+    if not stripped:
+        raise ValueError(
+            "DATABASE_URL must be a non-empty SQLite URL (e.g., sqlite:///./data/route53.db)."
+        )
+    try:
+        url = make_url(stripped)
+    except Exception as exc:
+        raise ValueError(
+            "DATABASE_URL must be a valid SQLite URL (e.g., sqlite:///./data/route53.db)."
+        ) from exc
+    if not url.drivername.startswith("sqlite"):
+        raise ValueError(
+            f"Unsupported database dialect '{url.drivername}'. "
+            "This application requires SQLite (DATABASE_URL='sqlite:///...')."
+        )
     return stripped
 
 
 def create_db_engine(database_url: str) -> Engine:
-    """Create a SQLAlchemy engine for SQLite (local) or PostgreSQL (production)."""
-    normalized_url = normalize_database_url(database_url)
-    url = make_url(normalized_url)
-    engine_kwargs: dict[str, Any] = {"future": True}
+    """Create a SQLAlchemy engine configured for SQLite persistence."""
+    validated_url = validate_sqlite_database_url(database_url)
+    url = make_url(validated_url)
+    engine_kwargs: dict[str, Any] = {
+        "future": True,
+        "connect_args": {"check_same_thread": False},
+    }
 
-    if url.drivername.startswith("sqlite"):
-        connect_args: dict[str, Any] = {"check_same_thread": False}
-        engine_kwargs["connect_args"] = connect_args
+    if url.database in (None, "", ":memory:"):
+        engine_kwargs["poolclass"] = StaticPool
+    else:
+        db_path = Path(url.database)
+        if not db_path.is_absolute():
+            db_path = Path.cwd() / db_path
+        db_path.parent.mkdir(parents=True, exist_ok=True)
 
-        if url.database in (None, "", ":memory:"):
-            engine_kwargs["poolclass"] = StaticPool
-        else:
-            db_path = Path(url.database)
-            if not db_path.is_absolute():
-                db_path = Path.cwd() / db_path
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-    elif url.drivername.startswith("postgresql"):
-        engine_kwargs["pool_pre_ping"] = True
-        engine_kwargs["pool_recycle"] = 300
-
-    engine = create_engine(normalized_url, **engine_kwargs)
-
-    if url.drivername.startswith("sqlite"):
-        event.listen(engine, "connect", _configure_sqlite_connection)
-
+    engine = create_engine(validated_url, **engine_kwargs)
+    event.listen(engine, "connect", _configure_sqlite_connection)
     return engine
 
 
