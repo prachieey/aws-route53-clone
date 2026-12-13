@@ -41,13 +41,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        Base.metadata.create_all(bind=engine)
-        migrate_sqlite_schema(engine)
-        with session_factory() as db:
-            seed_demo_user(db, resolved_settings)
-            SessionRepository(db).delete_expired(utc_now())
-        yield
-        engine.dispose()
+        try:
+            Base.metadata.create_all(bind=engine)
+            migrate_sqlite_schema(engine)
+            with session_factory() as db:
+                seed_demo_user(db, resolved_settings)
+                SessionRepository(db).delete_expired(utc_now())
+            yield
+        finally:
+            engine.dispose()
 
     app = FastAPI(
         title=resolved_settings.app_name,

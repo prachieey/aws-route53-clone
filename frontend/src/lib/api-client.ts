@@ -28,6 +28,26 @@ export interface HealthResponse {
   database: string;
 }
 
+async function parseApiError(response: Response): Promise<ApiError> {
+  let payload: ApiErrorPayload = {
+    code: "HTTP_ERROR",
+    message: `Request failed with status ${response.status}`,
+  };
+  try {
+    const parsed = (await response.json()) as Partial<ApiErrorPayload>;
+    if (parsed.code && parsed.message) {
+      payload = {
+        code: parsed.code,
+        message: parsed.message,
+        details: parsed.details,
+      };
+    }
+  } catch {
+    // Fallback to default HTTP error payload when body is not JSON.
+  }
+  return new ApiError(response.status, payload);
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -44,23 +64,7 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
-    let payload: ApiErrorPayload = {
-      code: "HTTP_ERROR",
-      message: `Request failed with status ${response.status}`,
-    };
-    try {
-      const parsed = (await response.json()) as Partial<ApiErrorPayload>;
-      if (parsed.code && parsed.message) {
-        payload = {
-          code: parsed.code,
-          message: parsed.message,
-          details: parsed.details,
-        };
-      }
-    } catch {
-      // Fallback to default HTTP error payload when body is not JSON.
-    }
-    throw new ApiError(response.status, payload);
+    throw await parseApiError(response);
   }
 
   if (response.status === 204) {
@@ -98,23 +102,7 @@ export async function apiDownload(
   });
 
   if (!response.ok) {
-    let payload: ApiErrorPayload = {
-      code: "HTTP_ERROR",
-      message: `Request failed with status ${response.status}`,
-    };
-    try {
-      const parsed = (await response.json()) as Partial<ApiErrorPayload>;
-      if (parsed.code && parsed.message) {
-        payload = {
-          code: parsed.code,
-          message: parsed.message,
-          details: parsed.details,
-        };
-      }
-    } catch {
-      // Fallback to default HTTP error payload when body is not JSON.
-    }
-    throw new ApiError(response.status, payload);
+    throw await parseApiError(response);
   }
 
   const filename = parseFilenameFromDisposition(

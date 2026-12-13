@@ -9,12 +9,8 @@ from sqlalchemy.orm import Session
 from app.core.dns_validation import DnsRecordType, RoutingPolicy
 from app.core.domain import validate_values_json_payload
 from app.db.models import DnsRecord, HostedZone
+from app.repositories.utils import escape_like
 from app.schemas.dns_record import DnsRecordSortBy, SortOrder
-
-
-def _escape_like(value: str) -> str:
-    """Escape SQL LIKE wildcards so search terms match literally."""
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class DnsRecordRepository:
@@ -50,7 +46,7 @@ class DnsRecordRepository:
         cleaned_search = search.strip() if search else ""
         if cleaned_search:
             raw_lower = cleaned_search.lower()
-            raw_pattern = f"%{_escape_like(raw_lower)}%"
+            raw_pattern = f"%{escape_like(raw_lower)}%"
             search_clauses = [
                 DnsRecord.normalized_name.like(raw_pattern, escape="\\"),
                 func.lower(DnsRecord.values_json).like(raw_pattern, escape="\\"),
@@ -61,7 +57,7 @@ class DnsRecordRepository:
             elif raw_lower.endswith("."):
                 trimmed_domain = raw_lower.rstrip(".")
                 if trimmed_domain:
-                    trimmed_pattern = f"%{_escape_like(trimmed_domain)}%"
+                    trimmed_pattern = f"%{escape_like(trimmed_domain)}%"
                     search_clauses.append(
                         DnsRecord.normalized_name.like(trimmed_pattern, escape="\\")
                     )

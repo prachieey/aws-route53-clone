@@ -1,8 +1,15 @@
 from __future__ import annotations
 
+import asyncio
+
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from sqlalchemy import text
+
+from app import main as main_module
+from app.core.config import Settings
+from app.main import create_app
 
 
 class SensitivePayload(BaseModel):
@@ -54,3 +61,58 @@ def test_validation_errors_do_not_expose_submitted_values(client: TestClient) ->
         ],
     }
     assert sensitive_value not in response.text
+
+
+def test_lifespan_disposes_engine_on_normal_and_exceptional_exit(
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = create_app(settings=test_settings)
+    dispose_calls = 0
+    original_dispose = app.state.engine.dispose
+
+    def tracked_dispose() -> None:
+        nonlocal dispose_calls
+        dispose_calls += 1
+        original_dispose()
+
+    monkeypatch.setattr(app.state.engine, "dispose", tracked_dispose)
+
+    # Normal startup and shutdown
+    with TestClient(app):
+        assert dispose_calls == 0
+    assert dispose_calls == 1
+
+    # Exceptional exit inside lifespan context
+    async def run_exceptional_lifespan() -> None:
+        async with app.router.lifespan_context(app):
+            raise RuntimeError("simulated runtime failure")
+
+    with pytest.raises(RuntimeError, match="simulated runtime failure"):
+        asyncio.run(run_exceptional_lifespan())
+    assert dispose_calls == 2
+
+
+def test_lifespan_disposes_engine_when_startup_raises(
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = create_app(settings=test_settings)
+    dispose_calls = 0
+    original_dispose = app.state.engine.dispose
+
+    def tracked_dispose() -> None:
+        nonlocal dispose_calls
+        dispose_calls += 1
+        original_dispose()
+
+    def failing_migration(_engine: object) -> bool:
+        raise RuntimeError("simulated startup migration error")
+
+    monkeypatch.setattr(app.state.engine, "dispose", tracked_dispose)
+    monkeypatch.setattr(main_module, "migrate_sqlite_schema", failing_migration)
+
+    with pytest.raises(RuntimeError, match="simulated startup migration error"), TestClient(app):
+        pass
+
+    assert dispose_calls == 1

@@ -327,16 +327,16 @@ export default function DashboardPage() {
                   onChange={() => setSelectedAction("hosted-zones")}
                   className="mt-0.5 h-4 w-4 accent-[#0972d3]"
                 />
-                <div>
-                  <p className="text-[13px] font-bold text-[#16191f]">
+                <span className="block">
+                  <span className="block text-[13px] font-bold text-[#16191f]">
                     Create hosted zone
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-[#545b64]">
+                  </span>
+                  <span className="mt-0.5 block text-[12px] text-[#545b64]">
                     Create a public or private hosted zone container to define
                     how you want to route traffic for a domain and its
                     subdomains.
-                  </p>
-                </div>
+                  </span>
+                </span>
               </label>
 
               <label
@@ -354,15 +354,15 @@ export default function DashboardPage() {
                   onChange={() => setSelectedAction("records")}
                   className="mt-0.5 h-4 w-4 accent-[#0972d3]"
                 />
-                <div>
-                  <p className="text-[13px] font-bold text-[#16191f]">
+                <span className="block">
+                  <span className="block text-[13px] font-bold text-[#16191f]">
                     Manage DNS resource record sets
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-[#545b64]">
+                  </span>
+                  <span className="mt-0.5 block text-[12px] text-[#545b64]">
                     Add, edit, search, and validate all 9 standard DNS record
                     types (A, AAAA, CNAME, TXT, MX, NS, PTR, SRV, CAA).
-                  </p>
-                </div>
+                  </span>
+                </span>
               </label>
 
               <label
@@ -380,15 +380,15 @@ export default function DashboardPage() {
                   onChange={() => setSelectedAction("health-checks")}
                   className="mt-0.5 h-4 w-4 accent-[#0972d3]"
                 />
-                <div>
-                  <p className="text-[13px] font-bold text-[#16191f]">
+                <span className="block">
+                  <span className="block text-[13px] font-bold text-[#16191f]">
                     Explore Route 53 availability monitoring
-                  </p>
-                  <p className="mt-0.5 text-[12px] text-[#545b64]">
+                  </span>
+                  <span className="mt-0.5 block text-[12px] text-[#545b64]">
                     Inspect Health Checks, Traffic Policies, Resolver, and
                     Profiles in the Route 53 console navigation.
-                  </p>
-                </div>
+                  </span>
+                </span>
               </label>
 
               <div className="flex justify-end pt-1.5">

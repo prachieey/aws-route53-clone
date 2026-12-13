@@ -170,14 +170,14 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
               onChange={() => setUserType("root")}
               className="mt-0.5 h-4 w-4 accent-[#0972d3]"
             />
-            <div className="min-w-0">
-              <p className="text-[13px] leading-4 font-bold text-[#16191f]">
+            <span className="block min-w-0">
+              <span className="block text-[13px] leading-4 font-bold text-[#16191f]">
                 Root user
-              </p>
-              <p className="mt-0.5 text-[12px] leading-4 text-[#545b64]">
+              </span>
+              <span className="mt-0.5 block text-[12px] leading-4 text-[#545b64]">
                 Account owner that performs tasks requiring unrestricted access.
-              </p>
-            </div>
+              </span>
+            </span>
           </label>
 
           <label
@@ -195,14 +195,14 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
               onChange={() => setUserType("iam")}
               className="mt-0.5 h-4 w-4 accent-[#0972d3]"
             />
-            <div className="min-w-0">
-              <p className="text-[13px] leading-4 font-bold text-[#16191f]">
+            <span className="block min-w-0">
+              <span className="block text-[13px] leading-4 font-bold text-[#16191f]">
                 IAM user
-              </p>
-              <p className="mt-0.5 text-[12px] leading-4 text-[#545b64]">
+              </span>
+              <span className="mt-0.5 block text-[12px] leading-4 text-[#545b64]">
                 User within an account that performs daily tasks.
-              </p>
-            </div>
+              </span>
+            </span>
           </label>
         </fieldset>
         ) : null}

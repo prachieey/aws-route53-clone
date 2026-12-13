@@ -23,6 +23,25 @@ from app.services.auth_service import AuthService
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def _set_session_cookie(
+    response: Response,
+    *,
+    cookie_name: str,
+    raw_token: str,
+    settings: Settings,
+) -> None:
+    """Attach the HttpOnly session cookie to an HTTP response."""
+    response.set_cookie(
+        key=cookie_name,
+        value=raw_token,
+        max_age=settings.session_ttl_hours * 3600,
+        httponly=True,
+        secure=settings.effective_cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+
+
 @router.post(
     "/register",
     response_model=AuthResponse,
@@ -44,14 +63,11 @@ def register(
     )
 
     cookie_name = resolve_session_cookie_name(request, settings)
-    response.set_cookie(
-        key=cookie_name,
-        value=raw_token,
-        max_age=settings.session_ttl_hours * 3600,
-        httponly=True,
-        secure=settings.effective_cookie_secure,
-        samesite="lax",
-        path="/",
+    _set_session_cookie(
+        response,
+        cookie_name=cookie_name,
+        raw_token=raw_token,
+        settings=settings,
     )
 
     return AuthResponse(
@@ -75,14 +91,11 @@ def login(
     )
 
     cookie_name = resolve_session_cookie_name(request, settings)
-    response.set_cookie(
-        key=cookie_name,
-        value=raw_token,
-        max_age=settings.session_ttl_hours * 3600,
-        httponly=True,
-        secure=settings.effective_cookie_secure,
-        samesite="lax",
-        path="/",
+    _set_session_cookie(
+        response,
+        cookie_name=cookie_name,
+        raw_token=raw_token,
+        settings=settings,
     )
 
     return AuthResponse(

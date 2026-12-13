@@ -5,16 +5,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import HealthCheck, utc_now
+from app.repositories.utils import escape_like
 from app.schemas.health_check import (
     HealthCheckProtocol,
     HealthCheckSortBy,
     HealthCheckStatus,
     SortOrder,
 )
-
-
-def _escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class HealthCheckRepository:
@@ -57,7 +54,7 @@ class HealthCheckRepository:
 
         cleaned_search = search.strip() if search else ""
         if cleaned_search:
-            pattern = f"%{_escape_like(cleaned_search.lower())}%"
+            pattern = f"%{escape_like(cleaned_search.lower())}%"
             filters.append(
                 or_(
                     func.lower(HealthCheck.name).like(pattern, escape="\\"),

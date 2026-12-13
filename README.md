@@ -111,12 +111,14 @@ The console is available at `http://localhost:3000`.
 | `API_V1_PREFIX` | `/api/v1` | Versioned API path prefix |
 | `DATABASE_URL` | `sqlite:///./data/route53.db` | SQLite database connection URL |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated allowed CORS origins |
-| `SESSION_COOKIE_NAME` | `route53_session` | Session cookie name (Milestone 2+) |
-| `SESSION_TTL_HOURS` | `24` | Session lifetime in hours (Milestone 2+) |
+| `SESSION_COOKIE_NAME` | `route53_session` | Session cookie name |
+| `SESSION_TTL_HOURS` | `24` | Session lifetime in hours |
 | `COOKIE_SECURE` | `false` | Set `true` behind HTTPS in production |
-| `DEMO_USER_EMAIL` | `admin@route53.local` | Seeded demo account email (Milestone 2+) |
-| `DEMO_USER_PASSWORD` | `change-me-in-local-env` | Seeded demo account password (Milestone 2+) |
-| `DEMO_USER_NAME` | `Route 53 Admin` | Seeded demo account display name (Milestone 2+) |
+| `PBKDF2_ITERATIONS` | `600000` | PBKDF2-HMAC-SHA256 password hashing work factor (`100000..2000000`) |
+| `SEED_DEMO_ACCOUNT` | `true` | Enable/disable seeding the optional demo account on startup |
+| `DEMO_USER_EMAIL` | `admin@route53.local` | Seeded demo account email |
+| `DEMO_USER_PASSWORD` | `change-me-in-local-env` | Seeded demo account password (leave blank to skip seeding) |
+| `DEMO_USER_NAME` | `Route 53 Admin` | Seeded demo account display name |
 
 ### Frontend (`frontend/.env.example`)
 | Variable | Default | Description |

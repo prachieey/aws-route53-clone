@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import ResolverEndpoint, ResolverRule
+from app.repositories.utils import escape_like
 from app.schemas.resolver import (
     ResolverDirection,
     ResolverEndpointSortBy,
@@ -14,10 +15,6 @@ from app.schemas.resolver import (
     ResolverRuleType,
     SortOrder,
 )
-
-
-def _escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class ResolverRepository:
@@ -43,7 +40,7 @@ class ResolverRepository:
 
         cleaned = search.strip() if search else ""
         if cleaned:
-            pattern = f"%{_escape_like(cleaned.lower())}%"
+            pattern = f"%{escape_like(cleaned.lower())}%"
             filters.append(
                 or_(
                     func.lower(ResolverEndpoint.name).like(pattern, escape="\\"),
@@ -171,7 +168,7 @@ class ResolverRepository:
 
         cleaned = search.strip() if search else ""
         if cleaned:
-            pattern = f"%{_escape_like(cleaned.lower())}%"
+            pattern = f"%{escape_like(cleaned.lower())}%"
             filters.append(
                 or_(
                     func.lower(ResolverRule.name).like(pattern, escape="\\"),

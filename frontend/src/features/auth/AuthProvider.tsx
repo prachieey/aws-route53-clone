@@ -12,6 +12,8 @@ import {
 } from "react";
 import { ApiError } from "@/lib/api-client";
 import {
+  clearLegacyTabSessionSlot,
+  isMultiSessionEnabled,
   MULTI_SESSION_CHANGE_EVENT,
   MULTI_SESSION_STORAGE_KEY,
 } from "@/lib/session-mode";
@@ -63,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     const seq = nextRequestSeq();
+    const usedMultiSession = isMultiSessionEnabled();
     try {
       const currentUser = await getCurrentUser();
       if (!isLatestRequest(seq)) {
@@ -74,6 +77,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error: unknown) {
       if (!isLatestRequest(seq)) {
         return;
+      }
+      if (
+        usedMultiSession &&
+        error instanceof ApiError &&
+        error.status === 401
+      ) {
+        clearLegacyTabSessionSlot();
       }
       setUser(null);
       setStatus("unauthenticated");
@@ -163,9 +173,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     const seq = nextRequestSeq();
+    const usedMultiSession = isMultiSessionEnabled();
+    let shouldClearLegacySlot = false;
     try {
       await logoutRequest();
+      shouldClearLegacySlot = true;
+    } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        shouldClearLegacySlot = true;
+      }
+      throw error;
     } finally {
+      if (usedMultiSession && shouldClearLegacySlot) {
+        clearLegacyTabSessionSlot();
+      }
       if (isLatestRequest(seq)) {
         setUser(null);
         setStatus("unauthenticated");

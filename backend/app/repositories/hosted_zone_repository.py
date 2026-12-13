@@ -8,12 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.core.domain import generate_hosted_zone_nameservers
 from app.db.models import DnsRecord, HostedZone, generate_hosted_zone_id
+from app.repositories.utils import escape_like
 from app.schemas.hosted_zone import HostedZoneSortBy, HostedZoneType, SortOrder
-
-
-def _escape_like(value: str) -> str:
-    """Escape SQL LIKE wildcards so search terms match literally."""
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class HostedZoneRepository:
@@ -40,7 +36,7 @@ class HostedZoneRepository:
 
         cleaned_search = search.strip() if search else ""
         if cleaned_search:
-            pattern = f"%{_escape_like(cleaned_search.lower())}%"
+            pattern = f"%{escape_like(cleaned_search.lower())}%"
             filters.append(
                 or_(
                     HostedZone.normalized_name.like(pattern, escape="\\"),

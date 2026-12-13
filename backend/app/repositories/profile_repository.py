@@ -5,16 +5,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import DnsProfile, DnsProfileAssociation
+from app.repositories.utils import escape_like
 from app.schemas.profile import (
     ProfileResourceType,
     ProfileSortBy,
     ProfileStatus,
     SortOrder,
 )
-
-
-def _escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class ProfileRepository:
@@ -40,7 +37,7 @@ class ProfileRepository:
 
         cleaned = search.strip() if search else ""
         if cleaned:
-            pattern = f"%{_escape_like(cleaned.lower())}%"
+            pattern = f"%{escape_like(cleaned.lower())}%"
             filters.append(
                 or_(
                     func.lower(DnsProfile.name).like(pattern, escape="\\"),

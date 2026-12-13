@@ -15,10 +15,13 @@ import { Badge, Button, LoadingState } from "@/components/ui";
 import { getSafeRedirectPath, LoginForm, useAuth } from "@/features/auth";
 import { useTheme } from "@/features/theme";
 import {
+  getMultiSessionUnavailableReason,
   getOrCreateTabSessionSlot,
   isMultiSessionEnabled,
+  isMultiSessionSupported,
   MULTI_SESSION_STORAGE_KEY,
   setMultiSessionEnabled,
+  type MultiSessionUnavailableReason,
 } from "@/lib/session-mode";
 
 const LANGUAGE_STORAGE_KEY = "route53_language";
@@ -201,6 +204,8 @@ export default function LoginPage() {
   const [selectedLangCode, setSelectedLangCode] = useState<string>("en-US");
   const [isLangOpen, setIsLangOpen] = useState(false);
   const [multiSession, setMultiSession] = useState<boolean>(false);
+  const [multiSessionUnavailableReason, setMultiSessionUnavailableReason] =
+    useState<MultiSessionUnavailableReason>(null);
   const [tabSlot, setTabSlot] = useState<string>("");
   const [isMultiSessionOpen, setIsMultiSessionOpen] = useState(false);
 
@@ -220,17 +225,15 @@ export default function LoginPage() {
 
     const enabled = isMultiSessionEnabled();
     setMultiSession(enabled);
-    if (enabled) {
-      setTabSlot(getOrCreateTabSessionSlot());
-    }
+    setMultiSessionUnavailableReason(getMultiSessionUnavailableReason());
+    setTabSlot(enabled ? getOrCreateTabSessionSlot() : "");
 
     const onStorage = (event: StorageEvent) => {
       if (event.key === MULTI_SESSION_STORAGE_KEY) {
         const nextEnabled = isMultiSessionEnabled();
         setMultiSession(nextEnabled);
-        if (nextEnabled) {
-          setTabSlot(getOrCreateTabSessionSlot());
-        }
+        setMultiSessionUnavailableReason(getMultiSessionUnavailableReason());
+        setTabSlot(nextEnabled ? getOrCreateTabSessionSlot() : "");
       }
       if (event.key === LANGUAGE_STORAGE_KEY && event.newValue) {
         const match = SUPPORTED_LANGUAGES.find(
@@ -288,12 +291,21 @@ export default function LoginPage() {
     setIsLangOpen(false);
   };
 
+  const isMultiSessionUnavailable = multiSessionUnavailableReason !== null;
+
   const handleToggleMultiSession = (nextEnabled: boolean) => {
-    setMultiSessionEnabled(nextEnabled);
-    setMultiSession(nextEnabled);
-    if (nextEnabled) {
-      setTabSlot(getOrCreateTabSessionSlot());
+    const actualEnabled = setMultiSessionEnabled(nextEnabled);
+    setMultiSession(actualEnabled);
+    if (nextEnabled && !actualEnabled) {
+      setMultiSessionUnavailableReason(
+        getMultiSessionUnavailableReason() ??
+          (isMultiSessionSupported() ? "storage" : "crypto")
+      );
+      setTabSlot("");
+      return;
     }
+    setMultiSessionUnavailableReason(getMultiSessionUnavailableReason());
+    setTabSlot(actualEnabled ? getOrCreateTabSessionSlot() : "");
     setIsMultiSessionOpen(false);
   };
 
@@ -348,7 +360,11 @@ export default function LoginPage() {
               />
             )}
             <span>
-              {multiSession ? "Multi-session enabled" : "Multi-session disabled"}
+              {isMultiSessionUnavailable
+                ? "Multi-session unavailable"
+                : multiSession
+                  ? "Multi-session enabled"
+                  : "Multi-session disabled"}
             </span>
             <ChevronDown
               className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
@@ -367,13 +383,21 @@ export default function LoginPage() {
                   Multi-session support
                 </p>
                 <Badge variant={multiSession ? "success" : "neutral"}>
-                  {multiSession ? "Enabled" : "Disabled"}
+                  {isMultiSessionUnavailable
+                    ? "Unavailable"
+                    : multiSession
+                      ? "Enabled"
+                      : "Disabled"}
                 </Badge>
               </div>
               <p className="mt-1.5 text-[12px] leading-4 text-[#545b64]">
-                {multiSession
-                  ? "Each browser tab maintains its own isolated HttpOnly session cookie so signing in or out in one tab does not replace other tabs."
-                  : "All browser tabs share a single HttpOnly session cookie. Enable multi-session to sign in independently per tab."}
+                {multiSessionUnavailableReason === "crypto"
+                  ? "Multi-session is unavailable in this browser context because Web Crypto is not available. Single-session authentication remains active."
+                  : multiSessionUnavailableReason === "storage"
+                    ? "Multi-session is unavailable because browser storage could not save the preference. Single-session authentication remains active."
+                    : multiSession
+                      ? "Each browser tab maintains its own isolated HttpOnly session cookie so signing in or out in one tab does not replace other tabs."
+                      : "All browser tabs share a single HttpOnly session cookie. Enable multi-session to sign in independently per tab."}
               </p>
               {multiSession && tabSlot ? (
                 <p className="mt-2 rounded-[6px] border border-[#eaeded] bg-[#fafafa] px-2.5 py-1.5 font-mono text-[11px] text-[#414d5c]">
@@ -385,6 +409,7 @@ export default function LoginPage() {
                   type="button"
                   variant={multiSession ? "secondary" : "primary"}
                   size="sm"
+                  disabled={isMultiSessionUnavailable && !multiSession}
                   onClick={() => handleToggleMultiSession(!multiSession)}
                 >
                   {multiSession
