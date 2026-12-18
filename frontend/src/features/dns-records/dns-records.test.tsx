@@ -335,8 +335,11 @@ describe("DnsRecordsSection", () => {
     );
     await user.click(within(createDialog).getByRole("button", { name: "Cancel" }));
 
-    // Edit existing A record -> sends only changed ttl field
-    await user.click(screen.getByRole("button", { name: "Edit api.example.com A" }));
+    // Edit existing A record -> select row and click Edit record (or click record name)
+    await user.click(
+      screen.getByRole("checkbox", { name: "Select api.example.com A" })
+    );
+    await user.click(screen.getByRole("button", { name: "Edit record" }));
     const editDialog = screen.getByRole("dialog", { name: "Edit DNS record" });
     const ttlInput = within(editDialog).getByLabelText(/TTL \(seconds\)/i);
     await user.clear(ttlInput);
@@ -374,8 +377,9 @@ describe("DnsRecordsSection", () => {
     await screen.findByText("10 mail.example.com");
 
     await user.click(
-      screen.getByRole("button", { name: "Delete example.com MX" })
+      screen.getByRole("checkbox", { name: "Select example.com MX" })
     );
+    await user.click(screen.getByRole("button", { name: "Delete record" }));
     const dialog = screen.getByRole("dialog", { name: "Delete DNS record" });
     await user.click(
       within(dialog).getByRole("button", { name: "Delete record" })
@@ -405,7 +409,12 @@ describe("DnsRecordsSection", () => {
     expect(await screen.findByText("Records (1)")).toBeInTheDocument();
 
     // Create an MX record -> record_count increments to 2
-    await user.click(screen.getByRole("button", { name: "Create record" }));
+    await user.click(
+      within(screen.getByRole("region", { name: "Records" })).getByRole(
+        "button",
+        { name: "Create record" }
+      )
+    );
     const dialog = screen.getByRole("dialog", { name: "Create DNS record" });
     await user.selectOptions(within(dialog).getByLabelText(/Record type/i), "MX");
     await user.type(
@@ -418,8 +427,9 @@ describe("DnsRecordsSection", () => {
 
     // Delete A record -> record_count decrements back to 1
     await user.click(
-      screen.getByRole("button", { name: "Delete api.example.com A" })
+      screen.getByRole("checkbox", { name: "Select api.example.com A" })
     );
+    await user.click(screen.getByRole("button", { name: "Delete record" }));
     const confirmDialog = screen.getByRole("dialog", {
       name: "Delete DNS record",
     });

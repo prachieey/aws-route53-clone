@@ -1,9 +1,12 @@
-export { ConsoleShell, type ConsoleShellProps } from "./ConsoleShell";
-export { ConsoleHeader, type ConsoleHeaderProps } from "./ConsoleHeader";
-export { ConsoleSidebar, type ConsoleSidebarProps } from "./ConsoleSidebar";
-export { PageHeader, type PageHeaderProps } from "./PageHeader";
-export {
-  CONSOLE_NAV_ITEMS,
-  isNavItemActive,
-  type ConsoleNavItem,
-} from "./nav-config";
+export { ConsoleHeader } from "./ConsoleHeader";
+export type { ConsoleHeaderProps } from "./ConsoleHeader";
+export { ConsoleSidebar } from "./ConsoleSidebar";
+export type { ConsoleSidebarProps } from "./ConsoleSidebar";
+export { ConsoleShell } from "./ConsoleShell";
+export type { ConsoleShellProps } from "./ConsoleShell";
+export { PageHeader } from "./PageHeader";
+export type { PageHeaderProps } from "./PageHeader";
+export { ComingSoonPage } from "./ComingSoonPage";
+export type { ComingSoonPageProps } from "./ComingSoonPage";
+export { CONSOLE_NAV_ITEMS, isNavItemActive } from "./nav-config";
+export type { ConsoleNavItem } from "./nav-config";

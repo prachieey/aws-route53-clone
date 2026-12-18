@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "./Button";
+import Pagination from "@cloudscape-design/components/pagination";
+import { ChevronDown } from "lucide-react";
 
 export interface TablePaginationProps {
   page: number;
@@ -73,7 +73,6 @@ export function TablePagination({
   const startItem = (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, total);
   const effectiveTotalPages = Math.max(1, totalPages);
-  const pageTokens = buildPaginationTokens(page, effectiveTotalPages);
 
   return (
     <nav
@@ -114,63 +113,20 @@ export function TablePagination({
         </div>
 
         <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
-            disabled={isLoading || page <= 1}
-            onClick={() => onPageChange(page - 1)}
-            aria-label={previousAriaLabel}
-          >
-            Previous
-          </Button>
-
-          <div className="flex items-center gap-0.5" aria-label="Page numbers">
-            {pageTokens.map((token) =>
-              typeof token === "number" ? (
-                <button
-                  key={token}
-                  type="button"
-                  disabled={isLoading || token === page}
-                  onClick={() => onPageChange(token)}
-                  aria-label={`Page ${token}`}
-                  aria-current={token === page ? "page" : undefined}
-                  className={`min-w-[26px] rounded-[6px] px-1.5 py-1 text-center text-[12px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3] ${
-                    token === page
-                      ? "bg-[#0972d3] font-bold text-white"
-                      : "font-medium text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-50"
-                  }`}
-                >
-                  {token}
-                </button>
-              ) : (
-                <span
-                  key={token}
-                  aria-hidden="true"
-                  className="px-1 text-[12px] text-[#545b64]"
-                >
-                  &hellip;
-                </span>
-              )
-            )}
-          </div>
-
+          <Pagination
+            currentPageIndex={page}
+            pagesCount={effectiveTotalPages}
+            disabled={isLoading}
+            onChange={({ detail }) => onPageChange(detail.currentPageIndex)}
+            ariaLabels={{
+              nextPageLabel: nextAriaLabel,
+              previousPageLabel: previousAriaLabel,
+              pageLabel: (pageNumber) => `Page ${pageNumber}`,
+            }}
+          />
           <span className="sr-only">
             Page {page} of {effectiveTotalPages}
           </span>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
-            disabled={isLoading || page >= effectiveTotalPages}
-            onClick={() => onPageChange(page + 1)}
-            aria-label={nextAriaLabel}
-          >
-            Next
-          </Button>
         </div>
       </div>
     </nav>

@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
@@ -17,35 +19,32 @@ export function Breadcrumb({ items, className = "" }: BreadcrumbProps) {
   }
 
   return (
-    <nav aria-label="Breadcrumb" className={className}>
-      <ol className="flex flex-wrap items-center gap-1.5 text-[14px] leading-5 text-[#5f6b7a]">
+    <nav aria-label="Breadcrumb" className={className || undefined}>
+      <ol className="flex flex-wrap items-center gap-1 text-[12px] leading-4">
         {items.map((item, idx) => {
           const isLast = idx === items.length - 1;
           return (
-            <li
-              key={`${item.label}-${idx}`}
-              className="inline-flex items-center gap-1.5"
-            >
-              {idx > 0 && (
+            <li key={`${item.label}-${idx}`} className="inline-flex items-center gap-1">
+              {idx > 0 ? (
                 <ChevronRight
-                  className="h-3.5 w-3.5 text-[#7d8998]"
+                  className="h-3.5 w-3.5 text-[#879596]"
                   aria-hidden="true"
                 />
-              )}
-              {isLast || !item.href ? (
-                <span
-                  aria-current={isLast ? "page" : undefined}
-                  className={isLast ? "font-bold text-[#414d5c]" : ""}
-                >
-                  {item.label}
-                </span>
-              ) : (
+              ) : null}
+              {!isLast && item.href ? (
                 <Link
                   href={item.href}
-                  className="text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0972d3]"
+                  className="font-medium text-[#0972d3] underline decoration-[#0972d3]/60 underline-offset-2 hover:text-[#033160]"
                 >
                   {item.label}
                 </Link>
+              ) : (
+                <span
+                  aria-current={isLast ? "page" : undefined}
+                  className="font-medium text-[#16191f]"
+                >
+                  {item.label}
+                </span>
               )}
             </li>
           );

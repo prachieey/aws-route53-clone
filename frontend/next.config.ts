@@ -30,6 +30,10 @@ function resolveBackendApiOrigin(
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  transpilePackages: [
+    "@cloudscape-design/components",
+    "@cloudscape-design/component-styles",
+  ],
   async rewrites() {
     const backendOrigin = resolveBackendApiOrigin();
     if (!backendOrigin) {

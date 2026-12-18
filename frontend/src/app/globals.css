@@ -3,20 +3,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* AWS Management Console / Cloudscape Light Mode Tokens */
+  /* AWS Route 53 Management Console Light Mode Tokens (Reference-Matched) */
   --console-font-sans: var(--font-open-sans), "Open Sans", "Helvetica Neue", Roboto, Arial, sans-serif;
   --console-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* AWS Global Top Navigation (Dark Header) */
-  --awsui-color-top-nav-bg: #0f141a;
-  --awsui-color-top-nav-hover: #1f2933;
-  --awsui-color-top-nav-border: #354150;
-  --awsui-color-top-nav-text: #ffffff;
-  --awsui-color-top-nav-muted: #d1d5db;
+  /* AWS Global Top Navigation (Light Console Header) */
+  --awsui-color-top-nav-bg: #ffffff;
+  --awsui-color-top-nav-hover: #f2f3f3;
+  --awsui-color-top-nav-border: #d5dbdb;
+  --awsui-color-top-nav-text: #16191f;
+  --awsui-color-top-nav-muted: #545b64;
   --awsui-color-aws-orange: #ff9900;
 
   /* Surfaces & Canvas */
-  --awsui-color-canvas: #f2f3f3;
+  --awsui-color-canvas: #ffffff;
   --awsui-color-surface: #ffffff;
   --awsui-color-surface-header: #fafafa;
   --awsui-color-surface-hover: #f2f8fd;
@@ -32,10 +32,12 @@
   --awsui-color-text-secondary: #414d5c;
   --awsui-color-text-muted: #545b64;
 
-  /* Interactive & Semantic Colors (AWS Console Orange Primary + Cloudscape Blue Links) */
-  --awsui-color-primary: #ec7211;
-  --awsui-color-primary-hover: #eb5f07;
-  --awsui-color-primary-active: #c85103;
+  /* Interactive & Semantic Colors */
+  --awsui-color-primary: #16191f;
+  --awsui-color-primary-hover: #2b313a;
+  --awsui-color-primary-active: #000716;
+  --awsui-color-aws-cta: #ff9900;
+  --awsui-color-aws-cta-hover: #ec7211;
   --awsui-color-link: #0972d3;
   --awsui-color-link-hover: #033160;
   --awsui-color-danger: #d13212;
@@ -43,23 +45,29 @@
   --awsui-color-success: #037f0c;
   --awsui-color-warning: #8d6605;
 
-  /* Tight AWS Cloudscape Visual Refresh Geometry & Subtle Elevation */
-  --awsui-radius-container: 16px;
-  --awsui-radius-button: 20px;
-  --awsui-radius-input: 8px;
-  --awsui-radius-dropdown: 10px;
-  --awsui-radius-alert: 12px;
+  /* Crisp AWS Console Geometry */
+  --awsui-radius-container: 6px;
+  --awsui-radius-button: 4px;
+  --awsui-radius-input: 4px;
+  --awsui-radius-dropdown: 6px;
+  --awsui-radius-alert: 6px;
   --awsui-radius-badge: 4px;
-  --awsui-shadow-container: 0 1px 1px 0 rgba(0, 28, 36, 0.08), 0 1px 8px 0 rgba(0, 28, 36, 0.06);
-  --awsui-shadow-dropdown: 0 4px 20px 1px rgba(0, 7, 22, 0.14);
-  --awsui-shadow-modal: 0 8px 32px 0 rgba(0, 7, 22, 0.24);
+  --awsui-shadow-container: none;
+  --awsui-shadow-dropdown: 0 4px 16px rgba(0, 7, 22, 0.14);
+  --awsui-shadow-modal: 0 8px 28px rgba(0, 7, 22, 0.22);
   --awsui-header-height: 44px;
-  --awsui-sidebar-width: 260px;
-  --awsui-input-height: 34px;
+  --awsui-sidebar-width: 224px;
+  --awsui-input-height: 30px;
 }
 
 :root.dark {
-  /* AWS Management Console / Cloudscape Dark Mode Tokens */
+  /* AWS Management Console Dark Mode Tokens */
+  --awsui-color-top-nav-bg: #0f141a;
+  --awsui-color-top-nav-hover: #1f2933;
+  --awsui-color-top-nav-border: #2a3644;
+  --awsui-color-top-nav-text: #fbfbfb;
+  --awsui-color-top-nav-muted: #9ba7b6;
+
   --awsui-color-canvas: #0f1b2a;
   --awsui-color-surface: #161d26;
   --awsui-color-surface-header: #1b2635;
@@ -74,6 +82,9 @@
   --awsui-color-text-secondary: #d1d5db;
   --awsui-color-text-muted: #9ba7b6;
 
+  --awsui-color-primary: #ec7211;
+  --awsui-color-primary-hover: #eb5f07;
+  --awsui-color-primary-active: #c85103;
   --awsui-color-link: #539fe5;
   --awsui-color-link-hover: #89bdee;
   --awsui-color-danger: #ff7a66;
@@ -81,15 +92,15 @@
   --awsui-color-success: #29ad32;
   --awsui-color-warning: #f2c94c;
 
-  --awsui-shadow-container: 0 1px 2px 0 rgba(0, 0, 0, 0.45), 0 2px 10px 0 rgba(0, 0, 0, 0.25);
+  --awsui-shadow-container: 0 1px 2px rgba(0, 0, 0, 0.45);
   --awsui-shadow-dropdown: 0 4px 20px 1px rgba(0, 0, 0, 0.55);
   --awsui-shadow-modal: 0 8px 32px 0 rgba(0, 0, 0, 0.65);
 }
 
 body {
   font-family: var(--console-font-sans);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 19px;
   background-color: var(--awsui-color-canvas);
   color: var(--awsui-color-text-primary);
 }
@@ -105,11 +116,10 @@ pre,
     background-color: var(--awsui-color-surface);
     border-radius: var(--awsui-radius-container);
     border: 1px solid var(--awsui-color-border-container);
-    box-shadow: var(--awsui-shadow-container);
   }
 }
 
-/* AWS Cloudscape Dark Mode surface, text, border, and interactive overrides */
+/* AWS Console Dark Mode overrides */
 .dark body {
   background-color: var(--awsui-color-canvas);
   color: var(--awsui-color-text-primary);
@@ -120,7 +130,7 @@ pre,
 }
 
 .dark .bg-\[\#ffffff\] {
-  background-color: #1b2635;
+  background-color: #161d26;
 }
 
 .dark .bg-\[\#f2f3f3\] {
@@ -152,6 +162,10 @@ pre,
 
 .dark .bg-\[\#eaeded\] {
   background-color: #2a3644;
+}
+
+.dark .bg-\[\#16191f\] {
+  background-color: #ec7211;
 }
 
 .dark .text-\[\#16191f\],
@@ -204,7 +218,8 @@ pre,
 }
 
 .dark .border-\[\#879596\],
-.dark .border-\[\#545b64\] {
+.dark .border-\[\#545b64\],
+.dark .border-\[\#aab7b8\] {
   border-color: #5f6b7a;
 }
 

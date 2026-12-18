@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import type { SelectHTMLAttributes } from "react";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 export interface SelectOption {
   value: string;
@@ -42,20 +42,20 @@ export function Select({
     .join(" ");
 
   return (
-    <div className="flex flex-col gap-1">
-      {label && (
+    <div className="w-full">
+      {label ? (
         <label
           htmlFor={selectId}
-          className="text-[13px] leading-5 font-bold text-[#16191f]"
+          className="mb-1 block text-[12px] leading-4 font-semibold text-[#16191f]"
         >
           {label}
           {required && (
-            <span className="ml-1 text-[#d13212]" aria-hidden="true">
+            <span className="ml-0.5 text-[#d13212]" aria-hidden="true">
               *
             </span>
           )}
         </label>
-      )}
+      ) : null}
       <div className="relative">
         <select
           id={selectId}
@@ -63,7 +63,7 @@ export function Select({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={[
-            "block h-[34px] w-full appearance-none rounded-[8px] border bg-white py-1.5 pr-9 pl-3 text-[13px] leading-5 text-[#16191f]",
+            "block h-[30px] w-full appearance-none rounded-[4px] border bg-white py-1 pr-8 pl-2.5 text-[12px] leading-4 text-[#16191f]",
             "transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0",
             error
               ? "border-[#d13212] focus:border-[#d13212] focus:ring-[#d13212]/25"
@@ -87,25 +87,23 @@ export function Select({
           ))}
         </select>
         <ChevronDown
-          className="pointer-events-none absolute top-1/2 right-2.5 h-4 w-4 -translate-y-1/2 text-[#545b64]"
+          className="pointer-events-none absolute top-1/2 right-2 h-3.5 w-3.5 -translate-y-1/2 text-[#0972d3]"
           aria-hidden="true"
         />
       </div>
-      {error && (
+      {error ? (
         <p
           id={errorId}
           role="alert"
-          className="flex items-start gap-1.5 text-[12px] leading-4 font-medium text-[#d13212]"
+          className="mt-1 text-[12px] leading-4 text-[#d13212]"
         >
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {error}
         </p>
-      )}
-      {helperText && !error && (
-        <p id={helperId} className="text-[12px] leading-4 text-[#545b64]">
+      ) : helperText ? (
+        <p id={helperId} className="mt-1 text-[11px] leading-4 text-[#545b64]">
           {helperText}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Copy } from "lucide-react";
+import { CheckCircle2, Copy, Info } from "lucide-react";
 import {
   Button,
   Table,
@@ -15,6 +15,7 @@ export interface HostedZonesTableProps {
   zones: readonly HostedZone[];
   isLoading: boolean;
   selectedZoneId: string | null;
+  ownerLabel?: string;
   sortBy: HostedZoneSortBy;
   sortOrder: SortOrder;
   hasActiveFilters: boolean;
@@ -46,6 +47,7 @@ export function HostedZonesTable({
   zones,
   isLoading,
   selectedZoneId,
+  ownerLabel = "admin",
   sortBy,
   sortOrder,
   hasActiveFilters,
@@ -55,8 +57,6 @@ export function HostedZonesTable({
   onSelectZone,
   onCopyZoneId,
   onSort,
-  onEdit,
-  onDelete,
   onCreateClick,
   onClearFilters,
 }: HostedZonesTableProps) {
@@ -64,39 +64,61 @@ export function HostedZonesTable({
     {
       key: "select",
       header: "",
-      widthClassName: "w-10",
+      widthClassName: "w-9",
       align: "center",
       render: (zone) => (
         <input
-          type="radio"
-          name="selected-hosted-zone"
+          type="checkbox"
           aria-label={`Select ${zone.name}`}
           checked={selectedZoneId === zone.id}
           onChange={() => onSelectZone(zone.id)}
-          className="h-3.5 w-3.5 cursor-pointer accent-[#0972d3]"
+          className="h-3.5 w-3.5 cursor-pointer rounded border-[#879596] accent-[#0972d3]"
         />
       ),
     },
     {
       key: "name",
-      header: "Domain name",
+      header: "Hosted zone name",
       sortable: true,
       render: (zone) => (
         <Link
           href={`/hosted-zones/${encodeURIComponent(zone.id)}`}
-          className="whitespace-nowrap text-[13px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          className="whitespace-nowrap text-[12.5px] font-medium text-[#0972d3] underline decoration-[#0972d3]/60 underline-offset-2 hover:text-[#033160] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
         >
           {zone.name}
         </Link>
       ),
     },
     {
+      key: "tier",
+      header: "Tier",
+      render: () => (
+        <span className="text-[12.5px] text-[#16191f]">Standard</span>
+      ),
+    },
+    {
       key: "zone_type",
       header: "Type",
       sortable: true,
-      render: (zone) => (
-        <span className="text-[13px] text-[#16191f]">
-          {formatZoneTypeLabel(zone.zone_type)}
+      render: (zone) =>
+        zone.zone_type === "public" ? (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-medium text-[#037f0c]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{formatZoneTypeLabel(zone.zone_type)}</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-medium text-[#0972d3]">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{formatZoneTypeLabel(zone.zone_type)}</span>
+          </span>
+        ),
+    },
+    {
+      key: "created_by",
+      header: "Created by",
+      render: () => (
+        <span className="whitespace-nowrap text-[12.5px] text-[#16191f]">
+          {ownerLabel}
         </span>
       ),
     },
@@ -104,9 +126,8 @@ export function HostedZonesTable({
       key: "record_count",
       header: "Record count",
       sortable: true,
-      align: "right",
       render: (zone) => (
-        <span className="tabular-nums text-[13px] text-[#16191f]">
+        <span className="tabular-nums text-[12.5px] text-[#16191f]">
           {zone.record_count}
         </span>
       ),
@@ -116,11 +137,11 @@ export function HostedZonesTable({
       header: "Description",
       render: (zone) =>
         zone.comment ? (
-          <span className="line-clamp-1 max-w-xs text-[13px] text-[#16191f]">
+          <span className="line-clamp-1 max-w-xs text-[12.5px] text-[#16191f]">
             {zone.comment}
           </span>
         ) : (
-          <span className="text-[13px] text-[#687078]">-</span>
+          <span className="text-[12.5px] text-[#687078]">-</span>
         ),
     },
     {
@@ -153,31 +174,6 @@ export function HostedZonesTable({
         </span>
       ),
     },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      render: (zone) => (
-        <div className="inline-flex items-center justify-end gap-3 text-[12px]">
-          <button
-            type="button"
-            aria-label={`Edit ${zone.name}`}
-            onClick={() => onEdit(zone)}
-            className="font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${zone.name}`}
-            onClick={() => onDelete(zone)}
-            className="font-semibold text-[#d13212] hover:text-[#99220a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d13212]"
-          >
-            Delete
-          </button>
-        </div>
-      ),
-    },
   ];
 
   const visibleSet = visibleColumns ? new Set(visibleColumns) : null;
@@ -186,7 +182,6 @@ export function HostedZonesTable({
         (col) =>
           col.key === "select" ||
           col.key === "name" ||
-          col.key === "actions" ||
           visibleSet.has(col.key)
       )
     : allColumns;

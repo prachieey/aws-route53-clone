@@ -1,4 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
+import Box from "@cloudscape-design/components/box";
+import Container from "@cloudscape-design/components/container";
+import SpaceBetween from "@cloudscape-design/components/space-between";
 
 export interface EmptyStateProps {
   title: string;
@@ -17,28 +22,36 @@ export function EmptyState({
   embedded = false,
   className = "",
 }: EmptyStateProps) {
-  return (
-    <div
-      className={[
-        embedded ? "bg-white" : "awsui-container",
-        "flex flex-col items-center justify-center px-6 py-12 text-center",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+  const inner = (
+    <Box
+      textAlign="center"
+      color="inherit"
+      padding={{ vertical: "xxl", horizontal: "l" }}
     >
-      {icon ? (
-        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-[#f2f3f3] text-[#414d5c]">
-          {icon}
-        </div>
-      ) : null}
-      <h2 className="text-[16px] leading-5 font-bold text-[#000716]">
-        {title}
-      </h2>
-      <p className="mt-1.5 max-w-md text-[14px] leading-5 text-[#5f6b7a]">
-        {description}
-      </p>
-      {action && <div className="mt-4">{action}</div>}
+      <SpaceBetween size="xs">
+        {icon ? (
+          <div className="mx-auto mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-[#f2f3f3] text-[#414d5c]">
+            {icon}
+          </div>
+        ) : null}
+        <Box variant="h2" fontSize="heading-m" fontWeight="bold" color="inherit">
+          {title}
+        </Box>
+        <Box variant="p" color="text-body-secondary">
+          <span className="mx-auto block max-w-md">{description}</span>
+        </Box>
+        {action ? <Box padding={{ top: "xs" }}>{action}</Box> : null}
+      </SpaceBetween>
+    </Box>
+  );
+
+  if (embedded) {
+    return <div className={className || undefined}>{inner}</div>;
+  }
+
+  return (
+    <div className={className || undefined}>
+      <Container>{inner}</Container>
     </div>
   );
 }

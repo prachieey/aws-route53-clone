@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Info, RefreshCw, Search, X } from "lucide-react";
+import { RefreshCw, Search, X } from "lucide-react";
+import Alert from "@cloudscape-design/components/alert";
+import Container from "@cloudscape-design/components/container";
+import Header from "@cloudscape-design/components/header";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import Tabs from "@cloudscape-design/components/tabs";
 import { ApiError } from "@/lib/api-client";
 import { OPEN_HELP_PANEL_EVENT } from "@/components/layout/ConsoleShell";
 import {
@@ -452,54 +457,30 @@ export function ResolverView() {
         items={[{ label: "Route 53", href: "/" }, { label: "Resolver" }]}
       />
 
-      <div
-        role="status"
-        className="flex items-start gap-2.5 rounded-[12px] border border-[#0972d3] bg-[#f2f8fd] px-4 py-2.5 text-[12px] text-[#16191f]"
-      >
-        <Info
-          className="mt-0.5 h-4 w-4 shrink-0 text-[#0972d3]"
-          aria-hidden="true"
-        />
-        <span>
-          <strong>Simulated console module:</strong> Resolver endpoints,
-          forwarding rules, and VPC associations are simulated and persisted in
-          SQLite without live VPC network interfaces.
-        </span>
-      </div>
+      <Alert type="info">
+        <strong>Simulated console module:</strong> Resolver endpoints,
+        forwarding rules, and VPC associations are simulated and persisted in
+        SQLite without live VPC network interfaces.
+      </Alert>
 
-      {/* Cloudscape Tabs */}
-      <div
-        role="tablist"
-        aria-label="Resolver sections"
-        className="flex gap-1 border-b border-[#d5dbdb]"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "endpoints"}
-          onClick={() => setActiveTab("endpoints")}
-          className={`border-b-2 px-4 py-2 text-[13px] font-bold transition-colors ${
-            activeTab === "endpoints"
-              ? "border-[#0972d3] text-[#0972d3]"
-              : "border-transparent text-[#545b64] hover:text-[#16191f]"
-          }`}
-        >
-          Resolver endpoints ({epTotal})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "rules"}
-          onClick={() => setActiveTab("rules")}
-          className={`border-b-2 px-4 py-2 text-[13px] font-bold transition-colors ${
-            activeTab === "rules"
-              ? "border-[#0972d3] text-[#0972d3]"
-              : "border-transparent text-[#545b64] hover:text-[#16191f]"
-          }`}
-        >
-          Rules &amp; VPC associations ({ruleTotal})
-        </button>
-      </div>
+      {/* Official AWS Cloudscape Tabs */}
+      <Tabs
+        ariaLabel="Resolver sections"
+        activeTabId={activeTab}
+        onChange={({ detail }) =>
+          setActiveTab(detail.activeTabId as ResolverTab)
+        }
+        tabs={[
+          {
+            id: "endpoints",
+            label: `Resolver endpoints (${epTotal})`,
+          },
+          {
+            id: "rules",
+            label: `Rules & VPC associations (${ruleTotal})`,
+          },
+        ]}
+      />
 
       {activeTab === "endpoints" ? (
         <>
@@ -511,13 +492,13 @@ export function ResolverView() {
             />
           ) : null}
 
-          <section className="awsui-container overflow-hidden">
-            <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
-              <div>
-                <div className="flex items-baseline gap-2">
-                  <h1 className="text-[20px] leading-6 font-bold text-[#16191f]">
-                    Resolver endpoints ({epTotal})
-                  </h1>
+          <Container
+            disableContentPaddings
+            header={
+              <Header
+                variant="h1"
+                counter={`(${epTotal})`}
+                info={
                   <button
                     type="button"
                     onClick={() =>
@@ -529,39 +510,41 @@ export function ResolverView() {
                   >
                     Info
                   </button>
-                </div>
-                <p className="mt-1 text-[13px] text-[#545b64]">
-                  Manage simulated inbound and outbound VPC DNS resolver
-                  endpoints.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  className="px-2.5"
-                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-                  disabled={epLoading}
-                  aria-label="Refresh resolver endpoints"
-                  onClick={() => void fetchEndpoints()}
-                />
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={() =>
-                    setEpModal({
-                      isOpen: true,
-                      mode: "create",
-                      endpoint: null,
-                    })
-                  }
-                >
-                  Create endpoint
-                </Button>
-              </div>
-            </div>
+                }
+                description="Manage simulated inbound and outbound VPC DNS resolver endpoints."
+                actions={
+                  <SpaceBetween direction="horizontal" size="xs">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      className="px-2.5"
+                      leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                      disabled={epLoading}
+                      aria-label="Refresh resolver endpoints"
+                      onClick={() => void fetchEndpoints()}
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      onClick={() =>
+                        setEpModal({
+                          isOpen: true,
+                          mode: "create",
+                          endpoint: null,
+                        })
+                      }
+                    >
+                      Create endpoint
+                    </Button>
+                  </SpaceBetween>
+                }
+              >
+                Resolver endpoints
+              </Header>
+            }
+          >
 
             <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 sm:flex-row sm:items-center">
               <div className="relative flex-1 sm:max-w-[340px]">
@@ -682,7 +665,7 @@ export function ResolverView() {
                 ) : null}
               </>
             ) : null}
-          </section>
+          </Container>
         </>
       ) : (
         <>
@@ -694,39 +677,42 @@ export function ResolverView() {
             />
           ) : null}
 
-          <section className="awsui-container overflow-hidden">
-            <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
-              <div>
-                <h1 className="text-[20px] leading-6 font-bold text-[#16191f]">
-                  Resolver rules ({ruleTotal})
-                </h1>
-                <p className="mt-1 text-[13px] text-[#545b64]">
-                  Manage simulated DNS forwarding rules and associated VPCs.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  className="px-2.5"
-                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-                  disabled={ruleLoading}
-                  aria-label="Refresh resolver rules"
-                  onClick={() => void fetchRules()}
-                />
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={() =>
-                    setRuleModal({ isOpen: true, mode: "create", rule: null })
-                  }
-                >
-                  Create rule
-                </Button>
-              </div>
-            </div>
+          <Container
+            disableContentPaddings
+            header={
+              <Header
+                variant="h1"
+                counter={`(${ruleTotal})`}
+                description="Manage simulated DNS forwarding rules and associated VPCs."
+                actions={
+                  <SpaceBetween direction="horizontal" size="xs">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="md"
+                      className="px-2.5"
+                      leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                      disabled={ruleLoading}
+                      aria-label="Refresh resolver rules"
+                      onClick={() => void fetchRules()}
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      onClick={() =>
+                        setRuleModal({ isOpen: true, mode: "create", rule: null })
+                      }
+                    >
+                      Create rule
+                    </Button>
+                  </SpaceBetween>
+                }
+              >
+                Resolver rules
+              </Header>
+            }
+          >
 
             <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 sm:flex-row sm:items-center">
               <div className="relative flex-1 sm:max-w-[340px]">
@@ -849,7 +835,7 @@ export function ResolverView() {
                 ) : null}
               </>
             ) : null}
-          </section>
+          </Container>
         </>
       )}
 

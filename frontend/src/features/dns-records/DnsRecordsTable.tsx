@@ -54,7 +54,6 @@ export function DnsRecordsTable({
   onToggleAllRecords,
   onSort,
   onEdit,
-  onDelete,
   onCreateClick,
   onClearFilters,
 }: DnsRecordsTableProps) {
@@ -86,10 +85,10 @@ export function DnsRecordsTable({
           checked={allVisibleSelected}
           disabled={records.length === 0 || isLoading}
           onChange={(event) => onToggleAllRecords(event.target.checked)}
-          className="h-3.5 w-3.5 cursor-pointer accent-[#0972d3] disabled:cursor-not-allowed"
+          className="h-3.5 w-3.5 cursor-pointer rounded border-[#879596] accent-[#0972d3] disabled:cursor-not-allowed"
         />
       ),
-      widthClassName: "w-10",
+      widthClassName: "w-9",
       align: "center",
       render: (record) => (
         <input
@@ -97,7 +96,7 @@ export function DnsRecordsTable({
           aria-label={`Select ${record.name} ${record.record_type}`}
           checked={selectedSet.has(record.id)}
           onChange={() => onToggleRecord(record.id)}
-          className="h-3.5 w-3.5 cursor-pointer accent-[#0972d3]"
+          className="h-3.5 w-3.5 cursor-pointer rounded border-[#879596] accent-[#0972d3]"
         />
       ),
     },
@@ -107,9 +106,13 @@ export function DnsRecordsTable({
       sortable: true,
       render: (record) => (
         <div className="min-w-36">
-          <p className="font-mono text-[13px] leading-[18px] font-semibold text-[#16191f]">
+          <button
+            type="button"
+            onClick={() => onEdit(record)}
+            className="text-left text-[12.5px] leading-[18px] font-medium text-[#0972d3] underline decoration-[#0972d3]/60 underline-offset-2 hover:text-[#033160] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          >
             {record.name}
-          </p>
+          </button>
           {record.comment ? (
             <p className="line-clamp-1 text-[11px] leading-4 text-[#545b64]">
               {record.comment}
@@ -123,7 +126,7 @@ export function DnsRecordsTable({
       header: "Type",
       sortable: true,
       render: (record) => (
-        <span className="font-mono text-[13px] font-bold text-[#16191f]">
+        <span className="font-mono text-[12px] font-bold text-[#16191f]">
           {record.record_type}
         </span>
       ),
@@ -132,16 +135,26 @@ export function DnsRecordsTable({
       key: "routing_policy",
       header: "Routing policy",
       render: (record) => (
-        <span className="capitalize text-[13px] text-[#16191f]">
+        <span className="capitalize text-[12.5px] text-[#16191f]">
           {record.routing_policy}
         </span>
       ),
     },
     {
+      key: "differentiator",
+      header: "Differentiator",
+      render: () => <span className="text-[12.5px] text-[#545b64]">-</span>,
+    },
+    {
+      key: "alias",
+      header: "Alias",
+      render: () => <span className="text-[12.5px] text-[#16191f]">No</span>,
+    },
+    {
       key: "values",
-      header: "Value / Route traffic to",
+      header: "Value/Route traffic to",
       render: (record) => (
-        <ul className="space-y-0.5 font-mono text-[13px] text-[#16191f]">
+        <ul className="space-y-0.5 font-mono text-[12px] text-[#16191f]">
           {record.values.map((val, idx) => (
             <li key={`${record.id}-${idx}`} className="break-all">
               {val}
@@ -154,37 +167,16 @@ export function DnsRecordsTable({
       key: "ttl",
       header: "TTL (seconds)",
       sortable: true,
-      align: "right",
       render: (record) => (
-        <span className="tabular-nums text-[13px] text-[#16191f]">
+        <span className="tabular-nums text-[12.5px] text-[#16191f]">
           {record.ttl}
         </span>
       ),
     },
     {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      render: (record) => (
-        <div className="inline-flex items-center justify-end gap-3 text-[12px]">
-          <button
-            type="button"
-            aria-label={`Edit ${record.name} ${record.record_type}`}
-            onClick={() => onEdit(record)}
-            className="font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${record.name} ${record.record_type}`}
-            onClick={() => onDelete(record)}
-            className="font-semibold text-[#d13212] hover:text-[#99220a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d13212]"
-          >
-            Delete
-          </button>
-        </div>
-      ),
+      key: "health_check_id",
+      header: "Health check ID",
+      render: () => <span className="text-[12.5px] text-[#545b64]">-</span>,
     },
   ];
 
@@ -194,7 +186,6 @@ export function DnsRecordsTable({
         (col) =>
           col.key === "select" ||
           col.key === "name" ||
-          col.key === "actions" ||
           visibleSet.has(col.key)
       )
     : allColumns;

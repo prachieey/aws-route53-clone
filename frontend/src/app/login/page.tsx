@@ -5,11 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
   ChevronDown,
-  Globe,
+  Info,
   Moon,
-  ShieldCheck,
-  ShieldOff,
   Sun,
+  X,
 } from "lucide-react";
 import { Badge, Button, LoadingState } from "@/components/ui";
 import { getSafeRedirectPath, LoginForm, useAuth } from "@/features/auth";
@@ -43,12 +42,12 @@ const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = [
 function AwsSignInLogo() {
   return (
     <svg
-      width="78"
-      height="46"
+      width="68"
+      height="40"
       viewBox="0 0 64 38"
       fill="none"
       aria-label="AWS"
-      className="text-[#16191f]"
+      className="text-[#16191f] dark:text-white"
     >
       <text
         x="2"
@@ -78,96 +77,29 @@ function AwsSignInLogo() {
   );
 }
 
-function AwsOpsAgentPatternStrip() {
+function LightsailRobotIllustration() {
   return (
     <svg
-      viewBox="0 0 560 140"
+      width="116"
+      height="116"
+      viewBox="0 0 120 120"
       fill="none"
-      preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
-      className="h-full w-full"
+      className="text-white/90"
     >
-      {/* Base grid background */}
-      <rect width="560" height="140" fill="#0f1111" />
-
-      {/* Row 1 (y: 0..70), 8 geometric 70x70 tiles */}
-      {/* Tile 1: Deep purple + orange quarter circle */}
-      <rect x="0" y="0" width="70" height="70" fill="#4c1d95" />
-      <path d="M0 70 A70 70 0 0 1 70 0 L70 70 Z" fill="#ff9900" />
-
-      {/* Tile 2: Cyan + dark navy diagonal triangle */}
-      <rect x="70" y="0" width="70" height="70" fill="#06b6d4" />
-      <polygon points="70,0 140,0 70,70" fill="#1e3a8a" />
-      <circle cx="116" cy="46" r="14" fill="#facc15" />
-
-      {/* Tile 3: Magenta + white/pink concentric half-circle */}
-      <rect x="140" y="0" width="70" height="70" fill="#db2777" />
-      <path d="M140 70 A35 35 0 0 1 210 70 Z" fill="#f472b6" />
-      <rect x="155" y="14" width="40" height="14" rx="7" fill="#38bdf8" />
-
-      {/* Tile 4: Electric blue + emerald geometric diamond */}
-      <rect x="210" y="0" width="70" height="70" fill="#2563eb" />
-      <polygon points="245,8 272,35 245,62 218,35" fill="#10b981" />
-      <circle cx="245" cy="35" r="10" fill="#ffffff" />
-
-      {/* Tile 5: Orange + indigo stripes */}
-      <rect x="280" y="0" width="70" height="70" fill="#f97316" />
-      <rect x="280" y="0" width="70" height="18" fill="#312e81" />
-      <rect x="280" y="34" width="70" height="18" fill="#ec4899" />
-
-      {/* Tile 6: Teal + purple quarter arc */}
-      <rect x="350" y="0" width="70" height="70" fill="#0d9488" />
-      <path d="M350 0 A70 70 0 0 0 420 70 L420 0 Z" fill="#7c3aed" />
-      <circle cx="372" cy="48" r="12" fill="#facc15" />
-
-      {/* Tile 7: Violet + cyan/orange split */}
-      <rect x="420" y="0" width="70" height="70" fill="#6d28d9" />
-      <polygon points="420,70 490,0 490,70" fill="#0ea5e9" />
-      <circle cx="442" cy="24" r="13" fill="#ff9900" />
-
-      {/* Tile 8: Coral + deep blue arc */}
-      <rect x="490" y="0" width="70" height="70" fill="#e11d48" />
-      <path d="M490 0 A70 70 0 0 1 560 70 L490 70 Z" fill="#1d4ed8" />
-
-      {/* Row 2 (y: 70..140), 8 geometric 70x70 tiles */}
-      {/* Tile 9: Emerald + yellow circle */}
-      <rect x="0" y="70" width="70" height="70" fill="#059669" />
-      <circle cx="35" cy="105" r="24" fill="#facc15" />
-      <circle cx="35" cy="105" r="10" fill="#1e1b4b" />
-
-      {/* Tile 10: Deep purple + magenta pill bars */}
-      <rect x="70" y="70" width="70" height="70" fill="#3b0764" />
-      <rect x="82" y="84" width="46" height="12" rx="6" fill="#ec4899" />
-      <rect x="82" y="102" width="46" height="12" rx="6" fill="#06b6d4" />
-      <rect x="82" y="120" width="32" height="10" rx="5" fill="#ff9900" />
-
-      {/* Tile 11: Sky blue + dark triangle */}
-      <rect x="140" y="70" width="70" height="70" fill="#0284c7" />
-      <polygon points="140,70 210,140 140,140" fill="#ff9900" />
-      <circle cx="188" cy="92" r="12" fill="#f43f5e" />
-
-      {/* Tile 12: Amber + purple semicircle */}
-      <rect x="210" y="70" width="70" height="70" fill="#f59e0b" />
-      <path d="M210 70 A35 35 0 0 0 280 70 Z" fill="#6d28d9" />
-      <rect x="225" y="114" width="40" height="14" rx="7" fill="#0f172a" />
-
-      {/* Tile 13: Indigo + cyan diamond */}
-      <rect x="280" y="70" width="70" height="70" fill="#1e1b4b" />
-      <polygon points="315,78 342,105 315,132 288,105" fill="#22d3ee" />
-
-      {/* Tile 14: Rose + orange quarter arc */}
-      <rect x="350" y="70" width="70" height="70" fill="#be185d" />
-      <path d="M420 70 A70 70 0 0 1 350 140 L350 70 Z" fill="#fb923c" />
-
-      {/* Tile 15: Emerald + blue diagonal */}
-      <rect x="420" y="70" width="70" height="70" fill="#10b981" />
-      <polygon points="420,70 490,70 490,140" fill="#2563eb" />
-      <circle cx="444" cy="116" r="12" fill="#fde047" />
-
-      {/* Tile 16: Purple + cyan concentric circles */}
-      <rect x="490" y="70" width="70" height="70" fill="#4f46e5" />
-      <path d="M490 140 A70 70 0 0 1 560 70 L560 140 Z" fill="#06b6d4" />
-      <circle cx="515" cy="95" r="11" fill="#ff9900" />
+      <line x1="60" y1="16" x2="60" y2="28" stroke="currentColor" strokeWidth="2" />
+      <circle cx="60" cy="14" r="3" stroke="currentColor" strokeWidth="2" />
+      <rect x="40" y="28" width="40" height="26" rx="12" stroke="currentColor" strokeWidth="2" />
+      <circle cx="52" cy="41" r="3" fill="currentColor" />
+      <circle cx="68" cy="41" r="3" fill="currentColor" />
+      <rect x="44" y="58" width="32" height="30" rx="4" stroke="currentColor" strokeWidth="2" />
+      <circle cx="60" cy="73" r="6" stroke="currentColor" strokeWidth="2" />
+      <path d="M44 66L30 78L36 82L44 74" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M76 66L90 54" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="92" cy="50" r="4" stroke="currentColor" strokeWidth="2" />
+      <line x1="52" y1="88" x2="52" y2="108" stroke="currentColor" strokeWidth="2" />
+      <line x1="68" y1="88" x2="68" y2="108" stroke="currentColor" strokeWidth="2" />
+      <line x1="20" y1="108" x2="100" y2="108" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.6" />
     </svg>
   );
 }
@@ -180,7 +112,7 @@ function LoginPageContent() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      router.replace(safeNext);
+      router.replace(safeNext === "/" ? "/hosted-zones" : safeNext);
     }
   }, [status, router, safeNext]);
 
@@ -196,7 +128,13 @@ function LoginPageContent() {
     );
   }
 
-  return <LoginForm onSuccess={() => router.replace(safeNext)} />;
+  return (
+    <LoginForm
+      onSuccess={() =>
+        router.replace(safeNext === "/" ? "/hosted-zones" : safeNext)
+      }
+    />
+  );
 }
 
 export default function LoginPage() {
@@ -208,6 +146,7 @@ export default function LoginPage() {
     useState<MultiSessionUnavailableReason>(null);
   const [tabSlot, setTabSlot] = useState<string>("");
   const [isMultiSessionOpen, setIsMultiSessionOpen] = useState(false);
+  const [showUpdateBanner, setShowUpdateBanner] = useState(true);
 
   const langRef = useRef<HTMLDivElement>(null);
   const multiSessionRef = useRef<HTMLDivElement>(null);
@@ -312,29 +251,8 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#16191f]">
       {/* Top-right AWS Sign-In utility bar */}
-      <header className="flex w-full flex-wrap items-center justify-end gap-x-3 gap-y-1.5 px-4 py-3 text-[12px] text-[#16191f] sm:gap-x-4 sm:px-6">
-        {/* Theme toggle */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={
-            theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
-          }
-          aria-pressed={theme === "dark"}
-          className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
-        >
-          {theme === "dark" ? (
-            <>
-              <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Light mode</span>
-            </>
-          ) : (
-            <>
-              <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Dark mode</span>
-            </>
-          )}
-        </button>
+      <header className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-1 px-4 py-2.5 text-[12px] sm:px-6">
+        <span className="font-semibold text-[#0972d3]">Provide feedback</span>
 
         {/* Functional Multi-session control */}
         <div ref={multiSessionRef} className="relative">
@@ -346,19 +264,8 @@ export default function LoginPage() {
             }}
             aria-expanded={isMultiSessionOpen}
             aria-haspopup="dialog"
-            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[4px] px-1.5 font-semibold text-[#0972d3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
           >
-            {multiSession ? (
-              <ShieldCheck
-                className="h-3.5 w-3.5 shrink-0 text-[#037f0c]"
-                aria-hidden="true"
-              />
-            ) : (
-              <ShieldOff
-                className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
-                aria-hidden="true"
-              />
-            )}
             <span>
               {isMultiSessionUnavailable
                 ? "Multi-session unavailable"
@@ -366,17 +273,14 @@ export default function LoginPage() {
                   ? "Multi-session enabled"
                   : "Multi-session disabled"}
             </span>
-            <ChevronDown
-              className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
-              aria-hidden="true"
-            />
+            <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
           </button>
 
           {isMultiSessionOpen ? (
             <div
               role="dialog"
               aria-label="Multi-session settings"
-              className="absolute top-full right-0 z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-[10px] border border-[#d5dbdb] bg-white p-4 text-left shadow-[0_4px_20px_1px_rgba(0,7,22,0.14)]"
+              className="absolute top-full right-0 z-40 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-[8px] border border-[#d5dbdb] bg-white p-4 text-left shadow-[0_4px_20px_1px_rgba(0,7,22,0.14)]"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[13px] font-bold text-[#16191f]">
@@ -400,7 +304,7 @@ export default function LoginPage() {
                       : "All browser tabs share a single HttpOnly session cookie. Enable multi-session to sign in independently per tab."}
               </p>
               {multiSession && tabSlot ? (
-                <p className="mt-2 rounded-[6px] border border-[#eaeded] bg-[#fafafa] px-2.5 py-1.5 font-mono text-[11px] text-[#414d5c]">
+                <p className="mt-2 rounded-[4px] border border-[#eaeded] bg-[#fafafa] px-2.5 py-1.5 font-mono text-[11px] text-[#414d5c]">
                   Active tab slot: {tabSlot}
                 </p>
               ) : null}
@@ -432,21 +336,17 @@ export default function LoginPage() {
             aria-label="Language selector"
             aria-haspopup="listbox"
             aria-expanded={isLangOpen}
-            className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-2 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[4px] px-1.5 font-semibold text-[#0972d3] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
           >
-            <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{currentLanguage.label}</span>
-            <ChevronDown
-              className="h-3.5 w-3.5 shrink-0 text-[#545b64]"
-              aria-hidden="true"
-            />
+            <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
           </button>
 
           {isLangOpen ? (
             <div
               role="listbox"
               aria-label="Available languages"
-              className="absolute top-full right-0 z-40 mt-1.5 w-56 rounded-[10px] border border-[#d5dbdb] bg-white py-1.5 shadow-[0_4px_20px_1px_rgba(0,7,22,0.14)]"
+              className="absolute top-full right-0 z-40 mt-1.5 w-56 rounded-[8px] border border-[#d5dbdb] bg-white py-1.5 shadow-[0_4px_20px_1px_rgba(0,7,22,0.14)]"
             >
               {SUPPORTED_LANGUAGES.map((lang) => {
                 const isSelected = lang.code === currentLanguage.code;
@@ -479,59 +379,112 @@ export default function LoginPage() {
             </div>
           ) : null}
         </div>
+
+        {/* Subtle theme toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={
+            theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+          }
+          aria-pressed={theme === "dark"}
+          className="inline-flex h-7 items-center gap-1 rounded-[4px] px-1.5 text-[#545b64] hover:bg-[#f2f3f3] hover:text-[#16191f]"
+        >
+          {theme === "dark" ? (
+            <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
       </header>
 
-      {/* Main Content: Upper-center AWS logo + 2-column Sign-in & AWS Console Banner */}
-      <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-4 pt-1 pb-6 sm:px-6">
-        {/* AWS Logo placed near upper center */}
-        <div className="mb-5 flex justify-center">
+      {/* Main Content */}
+      <main className="mx-auto flex w-full max-w-[900px] flex-1 flex-col px-4 pt-2 pb-10 sm:px-6">
+        {/* Centered AWS Logo */}
+        <div className="mb-4 flex justify-center">
           <AwsSignInLogo />
         </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Left Side: AWS Sign-In Card */}
-          <div className="mx-auto w-full max-w-[440px] lg:col-span-5 lg:max-w-none">
+        {/* AWS Sign-In Update Info Banner */}
+        {showUpdateBanner ? (
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-[8px] border border-[#0972d3] bg-[#f2f8fd] px-4 py-3 text-[12px] leading-4 text-[#16191f]">
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#0972d3]"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-bold text-[#16191f]">
+                  AWS sign-in is getting an update
+                </p>
+                <p className="mt-0.5 text-[#414d5c]">
+                  Starting in mid-2026,{" "}
+                  <span className="text-[#0972d3] underline">
+                    Amazon Web Services (AWS)
+                  </span>{" "}
+                  is introducing updates to the AWS sign-in and sign-up pages.
+                  These updates include new options for how you create and
+                  access your account.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowUpdateBanner(false)}
+                className="rounded-full border border-[#545b64] bg-white px-3 py-1 text-[11.5px] font-semibold text-[#16191f] hover:bg-[#fafafa]"
+              >
+                Change to new experience
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss update banner"
+                onClick={() => setShowUpdateBanner(false)}
+                className="rounded p-0.5 text-[#545b64] hover:text-[#16191f]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* 2-Column Layout: Sign-In Form + Amazon Lightsail Promo Banner */}
+        <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+          <div className="mx-auto w-full max-w-[380px] lg:col-span-5 lg:max-w-none">
             <Suspense fallback={<LoadingState message="Loading sign in..." />}>
               <LoginPageContent />
             </Suspense>
           </div>
 
-          {/* Right Side: AWS Ops Agent Promotional Banner */}
+          {/* Right Side: Amazon Lightsail Promo Card matching reference screenshot */}
           <aside
-            aria-label="AWS Ops Agent announcement"
-            className="hidden overflow-hidden rounded-[16px] border border-[#d5dbdb] bg-[#000000] text-white shadow-[0_1px_8px_rgba(0,28,36,0.12)] lg:col-span-7 lg:flex lg:flex-col"
+            aria-label="Amazon Lightsail announcement"
+            className="relative hidden min-h-[380px] overflow-hidden rounded-[4px] bg-[#000000] text-white lg:col-span-7 lg:flex lg:flex-col lg:justify-between"
+            style={{
+              background:
+                "radial-gradient(circle at 72% 28%, #f5a623 0%, #c96408 32%, #4a1e04 62%, #000000 84%)",
+            }}
           >
-            {/* Black content area */}
-            <div className="flex flex-1 flex-col justify-center bg-[#000000] px-10 py-10">
-              <h2 className="text-[28px] leading-[36px] font-bold tracking-[-0.02em] text-white">
-                Amazon Route 53 Local Console
+            <div className="px-10 pt-10">
+              <h2 className="text-[26px] leading-8 font-bold tracking-[-0.01em] text-white">
+                Amazon Lightsail
               </h2>
-              <p className="mt-3 text-[15px] leading-[22px] font-normal text-[#d5dbdb]">
-                Manage Hosted Zones and DNS Resource Record Sets with persistent
-                SQLite storage and RFC-aligned validation.
+              <p className="mt-2 max-w-[280px] text-[14px] leading-5 text-white/90">
+                Lightsail is the easiest way to get started on AWS
               </p>
+              <div className="mt-4">
+                <span className="inline-block border border-white/75 px-4 py-1.5 text-[12px] font-bold text-white">
+                  Learn more &raquo;
+                </span>
+              </div>
             </div>
 
-            {/* Colourful geometric patterned artwork strip */}
-            <div className="h-[140px] w-full shrink-0 overflow-hidden">
-              <AwsOpsAgentPatternStrip />
+            <div className="flex justify-end px-8 pb-4">
+              <LightsailRobotIllustration />
             </div>
           </aside>
         </div>
       </main>
-
-      {/* AWS Sign-In Page Footer */}
-      <footer className="mx-auto w-full max-w-[1040px] border-t border-[#eaeded] bg-white px-6 py-3.5 text-[12px] text-[#545b64]">
-        <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-          <p className="text-[#545b64]">
-            Local Route 53 Clone &middot; Mock Authentication (SQLite HttpOnly
-            Session)
-          </p>
-          <p className="text-[#545b64]">
-            &copy; 2026 AWS Route 53 Clone Assignment
-          </p>
-        </div>
-      </footer>
     </div>
   );
 }

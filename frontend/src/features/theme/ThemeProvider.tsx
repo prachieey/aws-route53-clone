@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { applyMode, Mode } from "@cloudscape-design/global-styles";
 
 export type Theme = "light" | "dark";
 
@@ -49,11 +50,13 @@ function applyThemeToDocument(theme: Theme): void {
   }
   const root = document.documentElement;
   if (theme === "dark") {
-    root.classList.add("dark");
+    root.classList.add("dark", "awsui-dark-mode");
     root.style.colorScheme = "dark";
+    applyMode(Mode.Dark);
   } else {
-    root.classList.remove("dark");
+    root.classList.remove("dark", "awsui-dark-mode");
     root.style.colorScheme = "light";
+    applyMode(Mode.Light);
   }
 }
 

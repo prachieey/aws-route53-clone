@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = Field(default="/api/v1")
 
     database_url: str = Field(default=f"sqlite:///{BACKEND_ROOT / 'data' / 'route53.db'}")
-    cors_origins: str = Field(default="http://localhost:3000")
+    cors_origins: str = Field(
+        default="http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000"
+    )
 
     session_cookie_name: str = Field(default="route53_session")
     session_ttl_hours: int = Field(default=24, ge=1, le=720)

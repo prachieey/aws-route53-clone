@@ -16,24 +16,24 @@ export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
   },
   {
     id: "hosted-zones",
-    label: "Hosted Zones",
+    label: "Hosted zones",
     href: "/hosted-zones",
     section: "core",
     description: "Manage public and private DNS hosted zones",
   },
   {
-    id: "traffic-policies",
-    label: "Traffic Policies",
-    href: "/traffic-policies",
-    section: "features",
-    description: "Configure routing policies and traffic flow",
-  },
-  {
     id: "health-checks",
-    label: "Health Checks",
+    label: "Health checks",
     href: "/health-checks",
     section: "features",
     description: "Monitor endpoint health and DNS failover",
+  },
+  {
+    id: "profiles",
+    label: "Profiles",
+    href: "/profiles",
+    section: "features",
+    description: "Share DNS configurations across VPCs",
   },
   {
     id: "resolver",
@@ -43,11 +43,11 @@ export const CONSOLE_NAV_ITEMS: readonly ConsoleNavItem[] = [
     description: "Hybrid cloud DNS resolution rules and endpoints",
   },
   {
-    id: "profiles",
-    label: "Profiles",
-    href: "/profiles",
+    id: "traffic-policies",
+    label: "Traffic policies",
+    href: "/traffic-policies",
     section: "features",
-    description: "Share DNS configurations across VPCs",
+    description: "Configure routing policies and traffic flow",
   },
 ] as const;
 

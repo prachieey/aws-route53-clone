@@ -136,27 +136,32 @@ describe("LoginPage Language & Multi-session Controls", () => {
     expect(getActiveSessionSlotHeader()).toEqual({});
   });
 
-  it("uses conforming phrasing markup inside Root/IAM user radio labels and preserves selection", async () => {
+  it("toggles between IAM user sign in and Root user sign in modes", async () => {
     const user = userEvent.setup();
-    const { container } = renderLoginPage();
+    renderLoginPage();
 
-    const rootRadio = await screen.findByRole("radio", { name: /Root user/i });
-    const iamRadio = screen.getByRole("radio", { name: /IAM user/i });
-
-    expect(rootRadio).toBeChecked();
-    expect(iamRadio).not.toBeChecked();
-
-    const radioLabels = Array.from(container.querySelectorAll("fieldset label"));
-    expect(radioLabels).toHaveLength(2);
-    radioLabels.forEach((label) => {
-      expect(label.querySelector("div, p")).toBeNull();
-    });
-
-    await user.click(iamRadio);
-    expect(iamRadio).toBeChecked();
-    expect(rootRadio).not.toBeChecked();
+    expect(
+      await screen.findByRole("heading", { name: "IAM user sign in" })
+    ).toBeInTheDocument();
     expect(
       screen.getByLabelText(/Account ID \(12 digits\) or account alias/i)
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Sign in using root user email" })
+    );
+    expect(
+      screen.getByRole("heading", { name: "Root user sign in" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/Account ID \(12 digits\) or account alias/i)
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Sign in using IAM user" })
+    );
+    expect(
+      screen.getByRole("heading", { name: "IAM user sign in" })
     ).toBeInTheDocument();
   });
 

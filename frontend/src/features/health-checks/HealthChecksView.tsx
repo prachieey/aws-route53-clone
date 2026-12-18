@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Info,
   RefreshCw,
   Search,
   Settings,
   X,
-  XCircle,
 } from "lucide-react";
+import Alert from "@cloudscape-design/components/alert";
+import ColumnLayout from "@cloudscape-design/components/column-layout";
+import Container from "@cloudscape-design/components/container";
+import Header from "@cloudscape-design/components/header";
+import SpaceBetween from "@cloudscape-design/components/space-between";
+import StatusIndicator from "@cloudscape-design/components/status-indicator";
 import { ApiError } from "@/lib/api-client";
 import { OPEN_HELP_PANEL_EVENT } from "@/components/layout/ConsoleShell";
 import {
@@ -484,66 +485,43 @@ export function HealthChecksView() {
         items={[{ label: "Route 53", href: "/" }, { label: "Health Checks" }]}
       />
 
-      <div
-        role="status"
-        className="flex items-start gap-2.5 rounded-[12px] border border-[#0972d3] bg-[#f2f8fd] px-4 py-2.5 text-[12px] text-[#16191f]"
-      >
-        <Info
-          className="mt-0.5 h-4 w-4 shrink-0 text-[#0972d3]"
-          aria-hidden="true"
-        />
-        <span>
-          <strong>Simulated console module:</strong> Health checks and
-          healthy/unhealthy/impaired states are simulated and persisted in
-          SQLite without external network probing.
-        </span>
-      </div>
+      <Alert type="info">
+        <strong>Simulated console module:</strong> Health checks and
+        healthy/unhealthy/impaired states are simulated and persisted in SQLite
+        without external network probing.
+      </Alert>
 
-      {/* Status Monitoring Dashboard Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="awsui-container px-4 py-3">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-[#545b64]">
-            <span>Total health checks</span>
-            <Activity className="h-4 w-4 text-[#0972d3]" aria-hidden="true" />
+      {/* Cloudscape Status Monitoring Dashboard Summary */}
+      <Container header={<Header variant="h2">Health check summary</Header>}>
+        <ColumnLayout columns={4} variant="text-grid">
+          <div>
+            <div className="text-[12px] font-semibold text-[#545b64]">
+              Total health checks
+            </div>
+            <p className="mt-1 text-[22px] font-bold tabular-nums text-[#16191f]">
+              {summary.total}
+            </p>
           </div>
-          <p className="mt-1 text-[22px] font-bold tabular-nums text-[#16191f]">
-            {summary.total}
-          </p>
-        </div>
-        <div className="awsui-container px-4 py-3">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-[#545b64]">
-            <span>Healthy</span>
-            <CheckCircle2
-              className="h-4 w-4 text-[#037f0c]"
-              aria-hidden="true"
-            />
+          <div>
+            <StatusIndicator type="success">Healthy</StatusIndicator>
+            <p className="mt-1 text-[22px] font-bold tabular-nums text-[#037f0c]">
+              {summary.healthy}
+            </p>
           </div>
-          <p className="mt-1 text-[22px] font-bold tabular-nums text-[#037f0c]">
-            {summary.healthy}
-          </p>
-        </div>
-        <div className="awsui-container px-4 py-3">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-[#545b64]">
-            <span>Unhealthy</span>
-            <XCircle className="h-4 w-4 text-[#d13212]" aria-hidden="true" />
+          <div>
+            <StatusIndicator type="error">Unhealthy</StatusIndicator>
+            <p className="mt-1 text-[22px] font-bold tabular-nums text-[#d13212]">
+              {summary.unhealthy}
+            </p>
           </div>
-          <p className="mt-1 text-[22px] font-bold tabular-nums text-[#d13212]">
-            {summary.unhealthy}
-          </p>
-        </div>
-        <div className="awsui-container px-4 py-3">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-[#545b64]">
-            <span>Impaired</span>
-            <AlertTriangle
-              className="h-4 w-4 text-[#8d6605]"
-              aria-hidden="true"
-            />
+          <div>
+            <StatusIndicator type="warning">Impaired</StatusIndicator>
+            <p className="mt-1 text-[22px] font-bold tabular-nums text-[#8d6605]">
+              {summary.impaired}
+            </p>
           </div>
-          <p className="mt-1 text-[22px] font-bold tabular-nums text-[#8d6605]">
-            {summary.impaired}
-          </p>
-        </div>
-      </div>
+        </ColumnLayout>
+      </Container>
 
       {errorMessage ? (
         <ErrorState
@@ -553,13 +531,13 @@ export function HealthChecksView() {
         />
       ) : null}
 
-      <section className="awsui-container overflow-hidden">
-        <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0 max-w-[580px]">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <h1 className="text-[20px] leading-6 font-bold tracking-[-0.015em] text-[#16191f]">
-                Health checks ({total})
-              </h1>
+      <Container
+        disableContentPaddings
+        header={
+          <Header
+            variant="h1"
+            counter={`(${total})`}
+            info={
               <button
                 type="button"
                 onClick={() =>
@@ -569,67 +547,68 @@ export function HealthChecksView() {
               >
                 Info
               </button>
-            </div>
-            <p className="mt-1 text-[13px] leading-5 text-[#545b64]">
-              Configure simulated endpoint health checks and monitor their
-              availability status.
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="px-2.5"
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              disabled={isLoading}
-              aria-label="Refresh health checks"
-              title="Refresh health checks"
-              onClick={() => void fetchChecks()}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={!selectedCheck}
-              onClick={() => {
-                if (selectedCheck) {
-                  setFormState({
-                    isOpen: true,
-                    mode: "edit",
-                    check: selectedCheck,
-                  });
-                }
-              }}
-            >
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={!selectedCheck}
-              onClick={() => {
-                if (selectedCheck) {
-                  setCheckToDelete(selectedCheck);
-                }
-              }}
-            >
-              Delete
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() =>
-                setFormState({ isOpen: true, mode: "create", check: null })
-              }
-            >
-              Create health check
-            </Button>
-          </div>
-        </div>
+            }
+            description="Configure simulated endpoint health checks and monitor their availability status."
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="px-2.5"
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  disabled={isLoading}
+                  aria-label="Refresh health checks"
+                  title="Refresh health checks"
+                  onClick={() => void fetchChecks()}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={!selectedCheck}
+                  onClick={() => {
+                    if (selectedCheck) {
+                      setFormState({
+                        isOpen: true,
+                        mode: "edit",
+                        check: selectedCheck,
+                      });
+                    }
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={!selectedCheck}
+                  onClick={() => {
+                    if (selectedCheck) {
+                      setCheckToDelete(selectedCheck);
+                    }
+                  }}
+                >
+                  Delete
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() =>
+                    setFormState({ isOpen: true, mode: "create", check: null })
+                  }
+                >
+                  Create health check
+                </Button>
+              </SpaceBetween>
+            }
+          >
+            Health checks
+          </Header>
+        }
+      >
 
         <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -839,7 +818,7 @@ export function HealthChecksView() {
             ) : null}
           </>
         ) : null}
-      </section>
+      </Container>
 
       <HealthCheckFormModal
         isOpen={formState.isOpen}

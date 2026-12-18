@@ -107,12 +107,17 @@ describe("Bulk Operations, BIND Import, and Export", () => {
       screen.getByRole("checkbox", { name: "Select all records on this page" })
     );
 
-    expect(screen.getByText("2 records selected")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit record" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Export selected records" })
+    ).toBeEnabled();
 
-    // Bulk export selected as JSON
+    // Bulk export selected as JSON via Export selected dropdown
     await user.click(
-      screen.getByRole("button", { name: "Export selected (JSON)" })
+      screen.getByRole("button", { name: "Export selected records" })
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Export selected (JSON)" })
     );
     await waitFor(() => {
       expect(exportSpy).toHaveBeenCalledWith(
@@ -219,8 +224,9 @@ describe("Bulk Operations, BIND Import, and Export", () => {
 
     await screen.findByText("www.example.com");
 
-    await user.click(screen.getByRole("button", { name: "Import zone file" }));
-    const dialog = screen.getByRole("dialog", { name: "Import zone file" });
+    // Trigger Import zone file via the shortcut event (also wired to HostedZoneDetailView's "Import zone file" button)
+    window.dispatchEvent(new CustomEvent("route53:shortcut:import-bind"));
+    const dialog = await screen.findByRole("dialog", { name: "Import zone file" });
 
     // Load sample BIND content and preview
     await user.click(within(dialog).getByRole("button", { name: "Load sample" }));

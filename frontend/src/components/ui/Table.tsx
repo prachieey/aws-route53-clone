@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { LoadingState } from "./LoadingSpinner";
 import { EmptyState } from "./EmptyState";
 
@@ -67,13 +67,13 @@ export function Table<T>({
     : `awsui-container overflow-x-auto ${className}`;
 
   const headerCellPadding =
-    density === "compact" ? "px-3 py-1.5" : "px-3.5 py-2";
+    density === "compact" ? "px-2.5 py-1.5" : "px-3 py-2";
   const bodyCellPadding =
-    density === "compact" ? "px-3 py-1" : "px-3.5 py-2";
+    density === "compact" ? "px-2.5 py-1.5" : "px-3 py-2";
 
   if (isLoading) {
     return (
-      <div className={embedded ? "bg-white py-6" : "awsui-container py-6"}>
+      <div className={embedded ? "bg-white py-8" : "awsui-container py-8"}>
         <LoadingState message={loadingLabel} />
       </div>
     );
@@ -92,9 +92,9 @@ export function Table<T>({
 
   return (
     <div className={wrapperClass}>
-      <table className="min-w-full border-collapse text-left text-[13px] leading-[18px]">
+      <table className="min-w-full border-collapse text-left text-[12.5px] leading-[18px]">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-        <thead className="border-b border-[#d5dbdb] bg-white text-[13px] font-bold text-[#414d5c]">
+        <thead className="border-y border-[#eaeded] bg-[#fafafa] text-[12px] font-bold text-[#414d5c]">
           <tr>
             {columns.map((column) => {
               const isSorted = sortBy === column.key;
@@ -112,30 +112,30 @@ export function Table<T>({
                   key={column.key}
                   scope="col"
                   aria-sort={ariaSort}
-                  className={`whitespace-nowrap border-r border-[#e9ebed] last:border-r-0 ${headerCellPadding} ${alignClasses[align]} ${column.widthClassName ?? ""}`}
+                  className={`whitespace-nowrap border-r border-[#eaeded] last:border-r-0 ${headerCellPadding} ${alignClasses[align]} ${column.widthClassName ?? ""}`}
                 >
                   {column.sortable && onSort ? (
                     <button
                       type="button"
                       onClick={() => onSort(column.key)}
-                      className="group inline-flex items-center gap-1 font-bold text-[#414d5c] hover:text-[#000716] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+                      className="group inline-flex items-center gap-1 font-bold text-[#16191f] hover:text-[#0972d3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
                     >
                       <span>{column.header}</span>
                       {isSorted ? (
                         sortDirection === "asc" ? (
                           <ChevronUp
-                            className="h-3.5 w-3.5 text-[#0972d3]"
+                            className="h-3 w-3 text-[#16191f]"
                             aria-hidden="true"
                           />
                         ) : (
                           <ChevronDown
-                            className="h-3.5 w-3.5 text-[#0972d3]"
+                            className="h-3 w-3 text-[#16191f]"
                             aria-hidden="true"
                           />
                         )
                       ) : (
-                        <ChevronsUpDown
-                          className="h-3.5 w-3.5 text-[#879596] opacity-70 group-hover:opacity-100"
+                        <ChevronDown
+                          className="h-3 w-3 text-[#879596] opacity-75 group-hover:opacity-100"
                           aria-hidden="true"
                         />
                       )}
@@ -148,7 +148,7 @@ export function Table<T>({
             })}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#e9ebed] text-[#16191f]">
+        <tbody className="divide-y divide-[#eaeded] bg-white text-[#16191f]">
           {data.map((row) => {
             const selected = isRowSelected ? isRowSelected(row) : false;
             return (
@@ -156,7 +156,7 @@ export function Table<T>({
                 key={rowKey(row)}
                 aria-selected={selected || undefined}
                 className={`transition-colors ${
-                  selected ? "bg-[#f2f8fd]" : "hover:bg-[#f2f8fd]"
+                  selected ? "bg-[#f2f8fd]" : "hover:bg-[#f9fafb]"
                 }`}
               >
                 {columns.map((column) => {
@@ -164,7 +164,7 @@ export function Table<T>({
                   return (
                     <td
                       key={column.key}
-                      className={`${bodyCellPadding} align-top ${alignClasses[align]} ${
+                      className={`${bodyCellPadding} align-middle ${alignClasses[align]} ${
                         wrapLines ? "" : "whitespace-nowrap"
                       }`}
                     >

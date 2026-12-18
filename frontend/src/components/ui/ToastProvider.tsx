@@ -10,13 +10,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  X,
-} from "lucide-react";
+import Flashbar, {
+  type FlashbarProps,
+} from "@cloudscape-design/components/flashbar";
 
 export type ToastVariant = "success" | "error" | "info" | "warning";
 
@@ -27,11 +23,11 @@ export interface ToastInput {
   durationMs?: number;
 }
 
-interface ToastItem extends ToastInput {
+export interface ToastItem extends ToastInput {
   id: string;
 }
 
-interface ToastContextValue {
+export interface ToastContextValue {
   addToast: (toast: ToastInput) => string;
   dismissToast: (id: string) => void;
   success: (title: string, description?: string) => string;
@@ -41,28 +37,6 @@ interface ToastContextValue {
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
-
-const variantStyles: Record<
-  ToastVariant,
-  { container: string; icon: ReactNode }
-> = {
-  success: {
-    container: "bg-[#037f0c] text-white",
-    icon: <CheckCircle2 className="h-4 w-4 text-white" aria-hidden="true" />,
-  },
-  error: {
-    container: "bg-[#d91515] text-white",
-    icon: <AlertCircle className="h-4 w-4 text-white" aria-hidden="true" />,
-  },
-  warning: {
-    container: "bg-[#8d6605] text-white",
-    icon: <AlertTriangle className="h-4 w-4 text-white" aria-hidden="true" />,
-  },
-  info: {
-    container: "bg-[#0972d3] text-white",
-    icon: <Info className="h-4 w-4 text-white" aria-hidden="true" />,
-  },
-};
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -124,44 +98,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [addToast, dismissToast]
   );
 
+  const flashbarItems: FlashbarProps.MessageDefinition[] = useMemo(
+    () =>
+      toasts.map((toast) => ({
+        id: toast.id,
+        type: toast.variant,
+        header: toast.title,
+        content: toast.description,
+        dismissible: true,
+        dismissLabel: "Dismiss notification",
+        onDismiss: () => dismissToast(toast.id),
+      })),
+    [toasts, dismissToast]
+  );
+
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {/* Cloudscape Flashbar notification region (positioned below modals and away from top-right page actions) */}
-      <div
-        aria-live="polite"
-        aria-label="Notifications"
-        className="pointer-events-none fixed right-4 bottom-12 z-40 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
-      >
-        {toasts.map((toast) => {
-          const style = variantStyles[toast.variant];
-          return (
-            <div
-              key={toast.id}
-              role={toast.variant === "error" ? "alert" : "status"}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-[12px] px-4 py-3 shadow-lg ${style.container}`}
-            >
-              <div className="mt-0.5 shrink-0">{style.icon}</div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] leading-5 font-bold">{toast.title}</p>
-                {toast.description ? (
-                  <p className="mt-0.5 text-[13px] leading-4 text-white/95">
-                    {toast.description}
-                  </p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.id)}
-                aria-label="Dismiss notification"
-                className="rounded-[6px] p-1 text-white/85 hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {flashbarItems.length > 0 ? (
+        <div
+          aria-live="polite"
+          aria-label="Notifications"
+          className="pointer-events-none fixed right-4 bottom-12 z-40 w-[calc(100vw-2rem)] max-w-lg"
+        >
+          <div className="pointer-events-auto">
+            <Flashbar items={flashbarItems} stackItems />
+          </div>
+        </div>
+      ) : null}
     </ToastContext.Provider>
   );
 }
@@ -169,7 +133,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function useToast(): ToastContextValue {
   const ctx = useContext(ToastContext);
   if (!ctx) {
-    throw new Error("useToast must be used within a ToastProvider");
+    throw new Error("useToast must be used within a ToastProvider.");
   }
   return ctx;
 }

@@ -54,7 +54,7 @@ describe("ConsoleShell & Navigation", () => {
     }
 
     expect(
-      screen.getByRole("link", { name: "Hosted Zones" })
+      screen.getByRole("link", { name: "Hosted zones" })
     ).toHaveAttribute("aria-current", "page");
     expect(
       screen.getByRole("link", { name: "Dashboard" })
@@ -138,7 +138,9 @@ describe("ConsoleShell & Navigation", () => {
     await screen.findByText("Console Body");
 
     await user.click(screen.getByRole("button", { name: "Account menu" }));
-    expect(screen.getByText("admin@route53.local")).toBeVisible();
+    expect(
+      within(screen.getByRole("menu")).getByText("admin@route53.local")
+    ).toBeVisible();
 
     await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
 
@@ -172,14 +174,16 @@ describe("ConsoleShell & Navigation", () => {
     const closeMenuBtn = within(drawer).getByRole("button", {
       name: "Close navigation menu",
     });
-    const profilesLink = within(drawer).getByRole("link", { name: "Profiles" });
+    const lastLink = within(drawer).getByRole("link", {
+      name: "Application Recovery Controller",
+    });
 
     // Initial focus moves to close button inside drawer
     expect(closeMenuBtn).toHaveFocus();
 
-    // Shift+Tab from first element wraps to last link ("Profiles")
+    // Shift+Tab from first element wraps to last link
     await user.tab({ shift: true });
-    expect(profilesLink).toHaveFocus();
+    expect(lastLink).toHaveFocus();
 
     // Tab from last element wraps back to first ("Close navigation menu")
     await user.tab();
@@ -486,7 +490,7 @@ describe("ConsoleShell & Navigation", () => {
       screen.getByText("Networking & Content Delivery")
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Route 53 — Hosted Zones/i })
+      screen.getByRole("link", { name: /Route 53 — Hosted zones/i })
     ).toHaveAttribute("href", "/hosted-zones");
 
     // Help panel via header button
@@ -504,5 +508,130 @@ describe("ConsoleShell & Navigation", () => {
     // Global region indicator
     const globals = screen.getAllByText("Global");
     expect(globals.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("opens CloudShell drawer, executes Route 53 CLI commands, and toggles Notifications popover", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(hostedZonesApi, "listHostedZones").mockResolvedValueOnce({
+      items: [
+        {
+          id: "Z1234567890",
+          owner_id: "user-1",
+          name: "example.com",
+          comment: "Primary domain",
+          zone_type: "public",
+          nameservers: ["ns-1.awsdns-01.com"],
+          record_count: 2,
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+        },
+      ],
+      total: 1,
+      page: 1,
+      page_size: 50,
+      total_pages: 1,
+    });
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <ConsoleShell>
+            <div>Main</div>
+          </ConsoleShell>
+        </AuthProvider>
+      </ToastProvider>
+    );
+
+    await screen.findByText("Main");
+
+    // Open CloudShell from header toggle
+    await user.click(screen.getByRole("button", { name: "Toggle CloudShell" }));
+    expect(
+      screen.getByRole("region", { name: "AWS CloudShell" })
+    ).toBeVisible();
+
+    const shellInput = screen.getByPlaceholderText(
+      /Type help or aws route53 list-hosted-zones/i
+    );
+    await user.type(shellInput, "aws route53 list-hosted-zones{Enter}");
+    expect(await screen.findByText(/\/hostedzone\/Z1234567890/)).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Close CloudShell" }));
+    expect(
+      screen.queryByRole("region", { name: "AWS CloudShell" })
+    ).not.toBeInTheDocument();
+
+    // Open Notifications popover from bell icon
+    await user.click(screen.getByRole("button", { name: "Notifications" }));
+    const notifDialog = screen.getByRole("dialog", { name: "Notifications" });
+    expect(notifDialog).toBeVisible();
+    expect(within(notifDialog).getByText("AWS Health Event")).toBeVisible();
+
+    await user.click(
+      within(notifDialog).getByRole("checkbox", {
+        name: "Include sensitive events",
+      })
+    );
+    expect(
+      within(notifDialog).getByText(/Active HttpOnly session verified/i)
+    ).toBeVisible();
+
+    await user.click(
+      within(notifDialog).getByRole("tab", { name: "User configured" })
+    );
+    expect(
+      within(notifDialog).getByText("No user-configured notifications.")
+    ).toBeVisible();
+
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: "Notifications" })
+    ).not.toBeInTheDocument();
+
+    // Open Regions / Global popover
+    await user.click(screen.getByRole("button", { name: "Region selector" }));
+    const regionsDialog = screen.getByRole("dialog", { name: "AWS Regions" });
+    expect(regionsDialog).toBeVisible();
+    expect(within(regionsDialog).getByText("N. Virginia")).toBeVisible();
+    expect(within(regionsDialog).getByText("Mumbai")).toBeVisible();
+    expect(within(regionsDialog).getByText("Frankfurt")).toBeVisible();
+    await user.click(
+      within(regionsDialog).getByRole("tab", { name: "Local Zones" })
+    );
+    expect(within(regionsDialog).getByText("US East (Boston)")).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    // Open Settings gear popover ("Current user settings")
+    await user.click(screen.getByRole("button", { name: "User settings" }));
+    const settingsDialog = screen.getByRole("dialog", {
+      name: "Current user settings",
+    });
+    expect(settingsDialog).toBeVisible();
+    expect(within(settingsDialog).getByLabelText("Language")).toBeVisible();
+    expect(
+      within(settingsDialog).getByRole("radio", { name: "Light" })
+    ).toBeVisible();
+    expect(
+      within(settingsDialog).getByRole("radio", { name: "Dark" })
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    // Open full Account menu popover
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    const accountMenu = screen.getByRole("menu", { name: "Account menu" });
+    expect(within(accountMenu).getByText("Account ID")).toBeVisible();
+    expect(within(accountMenu).getByText("Account name")).toBeVisible();
+    expect(within(accountMenu).getByText("Account colour")).toBeVisible();
+    expect(
+      within(accountMenu).getByRole("menuitem", { name: "Service Quotas" })
+    ).toBeVisible();
+    expect(
+      within(accountMenu).getByRole("menuitem", {
+        name: "Turn on multi-session support",
+      })
+    ).toBeVisible();
+    expect(
+      within(accountMenu).getByRole("menuitem", { name: "Sign out" })
+    ).toBeVisible();
   });
 });

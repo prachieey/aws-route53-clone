@@ -144,11 +144,11 @@ describe("HostedZonesView", () => {
       )
     );
 
-    // Sort by Domain name column
-    await user.click(screen.getByRole("button", { name: "Domain name" }));
+    // Sort by Hosted zone name column (default is name asc, so clicking toggles to desc)
+    await user.click(screen.getByRole("button", { name: "Hosted zone name" }));
     await waitFor(() =>
       expect(listSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort_by: "name", sort_order: "asc", page: 1 })
+        expect.objectContaining({ sort_by: "name", sort_order: "desc", page: 1 })
       )
     );
 
@@ -261,7 +261,10 @@ describe("HostedZonesView", () => {
     renderWithProviders(<HostedZonesView />);
     await screen.findByText("example.com");
 
-    await user.click(screen.getByRole("button", { name: "Edit example.com" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Select example.com" })
+    );
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = screen.getByRole("dialog", { name: "Edit hosted zone" });
 
     const domainInput = within(dialog).getByLabelText(/Domain name/i);
@@ -310,7 +313,10 @@ describe("HostedZonesView", () => {
     await user.click(screen.getByRole("button", { name: "Next page" }));
     await screen.findByText("corp.123");
 
-    await user.click(screen.getByRole("button", { name: "Delete corp.123" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Select corp.123" })
+    );
+    await user.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Delete hosted zone" });
     expect(dialog).toHaveTextContent(
       "All associated DNS records (0 records) in this hosted zone will also be permanently deleted."
@@ -362,7 +368,7 @@ describe("HostedZonesView", () => {
     expect(toolbarDeleteBtn).toBeDisabled();
 
     // Select a row via radio button -> enables contextual toolbar Edit and Delete
-    const radioA = screen.getByRole("radio", { name: "Select example.com" });
+    const radioA = screen.getByRole("checkbox", { name: "Select example.com" });
     await user.click(radioA);
     expect(radioA).toBeChecked();
     expect(toolbarEditBtn).toBeEnabled();
@@ -389,37 +395,37 @@ describe("HostedZonesView", () => {
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    // Bidirectional sorting: asc then desc on Domain name
-    await user.click(screen.getByRole("button", { name: "Domain name" }));
+    // Bidirectional sorting: default is name asc; clicking toggles desc then back to asc
+    await user.click(screen.getByRole("button", { name: "Hosted zone name" }));
     await waitFor(() =>
       expect(listSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort_by: "name", sort_order: "asc", page: 1 })
-      )
-    );
-    const domainSortAsc = await screen.findByRole("button", {
-      name: "Domain name",
-    });
-    expect(domainSortAsc.closest("th")).toHaveAttribute(
-      "aria-sort",
-      "ascending"
-    );
-
-    await user.click(domainSortAsc);
-    await waitFor(() =>
-      expect(listSpy).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          sort_by: "name",
-          sort_order: "desc",
-          page: 1,
-        })
+        expect.objectContaining({ sort_by: "name", sort_order: "desc", page: 1 })
       )
     );
     const domainSortDesc = await screen.findByRole("button", {
-      name: "Domain name",
+      name: "Hosted zone name",
     });
     expect(domainSortDesc.closest("th")).toHaveAttribute(
       "aria-sort",
       "descending"
+    );
+
+    await user.click(domainSortDesc);
+    await waitFor(() =>
+      expect(listSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sort_by: "name",
+          sort_order: "asc",
+          page: 1,
+        })
+      )
+    );
+    const domainSortAsc = await screen.findByRole("button", {
+      name: "Hosted zone name",
+    });
+    expect(domainSortAsc.closest("th")).toHaveAttribute(
+      "aria-sort",
+      "ascending"
     );
 
     // Rows per page selection triggers API with updated page_size
@@ -456,7 +462,7 @@ describe("HostedZonesView", () => {
     });
     expect(exportTrigger).toBeDisabled();
 
-    await user.click(screen.getByRole("radio", { name: "Select example.com" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select example.com" }));
     expect(exportTrigger).toBeEnabled();
 
     await user.click(exportTrigger);
@@ -548,7 +554,7 @@ describe("HostedZoneDetailView", () => {
     expect(screen.getByText("Z001")).toBeInTheDocument();
     expect(screen.getByText("Records (3)")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Delete zone" }));
+    await user.click(screen.getByRole("button", { name: "Delete hosted zone" }));
     const dialog = screen.getByRole("dialog", { name: "Delete hosted zone" });
     expect(dialog).toHaveTextContent("3 records");
 
@@ -601,8 +607,8 @@ describe("HostedZoneDetailView", () => {
     expect(
       await screen.findByRole("heading", { name: "example.com" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit zone" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Delete zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit hosted zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete hosted zone" })).toBeVisible();
 
     // Start a refresh for Z001 that will resolve AFTER switching to Z002
     await user.click(
@@ -626,10 +632,10 @@ describe("HostedZoneDetailView", () => {
       screen.queryByRole("heading", { name: "example.com" })
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Edit zone" })
+      screen.queryByRole("button", { name: "Edit hosted zone" })
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Delete zone" })
+      screen.queryByRole("button", { name: "Delete hosted zone" })
     ).not.toBeInTheDocument();
 
     // Resolve Z002 -> only Z002 details and actions appear
@@ -642,8 +648,8 @@ describe("HostedZoneDetailView", () => {
       await screen.findByRole("heading", { name: "corp.123" })
     ).toBeInTheDocument();
     expect(screen.getByText("Z002")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit zone" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Delete zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit hosted zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete hosted zone" })).toBeVisible();
 
     // Stale Z001 refresh resolves later -> MUST NOT overwrite Z002 details
     await act(async () => {
@@ -674,7 +680,7 @@ describe("HostedZoneDetailView", () => {
       await screen.findByRole("heading", { name: "example.com" })
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit zone" }));
+    await user.click(screen.getByRole("button", { name: "Edit hosted zone" }));
     const dialog = screen.getByRole("dialog", { name: "Edit hosted zone" });
     const commentBox = within(dialog).getByLabelText(/Description \/ Comment/i);
     await user.clear(commentBox);
@@ -718,7 +724,7 @@ describe("HostedZoneDetailView", () => {
     ).toBeInTheDocument();
 
     // Start editing Z1 and submit while keeping PATCH pending
-    await user.click(screen.getByRole("button", { name: "Edit zone" }));
+    await user.click(screen.getByRole("button", { name: "Edit hosted zone" }));
     const dialog = screen.getByRole("dialog", { name: "Edit hosted zone" });
     const commentBox = within(dialog).getByLabelText(/Description \/ Comment/i);
     await user.clear(commentBox);
@@ -743,8 +749,8 @@ describe("HostedZoneDetailView", () => {
     expect(
       await screen.findByRole("heading", { name: "corp.123" })
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit zone" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Delete zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit hosted zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete hosted zone" })).toBeVisible();
 
     // Now resolve the stale Z1 edit request
     await act(async () => {
@@ -757,7 +763,7 @@ describe("HostedZoneDetailView", () => {
       screen.getByRole("heading", { name: "corp.123" })
     ).toBeInTheDocument();
     expect(screen.getByText("Z002")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit zone" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit hosted zone" })).toBeVisible();
     expect(
       screen.queryByText("Loading hosted zone details...")
     ).not.toBeInTheDocument();
@@ -794,7 +800,7 @@ describe("HostedZoneDetailView", () => {
     ).toBeInTheDocument();
 
     // Start deleting Z1 and keep DELETE pending
-    await user.click(screen.getByRole("button", { name: "Delete zone" }));
+    await user.click(screen.getByRole("button", { name: "Delete hosted zone" }));
     const dialog = screen.getByRole("dialog", { name: "Delete hosted zone" });
     await user.click(
       within(dialog).getByRole("button", { name: "Delete hosted zone" })

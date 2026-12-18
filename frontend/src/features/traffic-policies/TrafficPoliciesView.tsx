@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  Info,
   RefreshCw,
   Search,
   Settings,
   X,
 } from "lucide-react";
+import Alert from "@cloudscape-design/components/alert";
+import Container from "@cloudscape-design/components/container";
+import Header from "@cloudscape-design/components/header";
+import SpaceBetween from "@cloudscape-design/components/space-between";
 import { ApiError } from "@/lib/api-client";
 import { OPEN_HELP_PANEL_EVENT } from "@/components/layout/ConsoleShell";
 import {
@@ -444,20 +447,11 @@ export function TrafficPoliciesView() {
         ]}
       />
 
-      <div
-        role="status"
-        className="flex items-start gap-2.5 rounded-[12px] border border-[#0972d3] bg-[#f2f8fd] px-4 py-2.5 text-[12px] text-[#16191f]"
-      >
-        <Info
-          className="mt-0.5 h-4 w-4 shrink-0 text-[#0972d3]"
-          aria-hidden="true"
-        />
-        <span>
-          <strong>Simulated console module:</strong> Traffic policies,
-          versions, and endpoint routing rules are persisted locally in SQLite
-          and do not configure live AWS Route 53 Traffic Flow.
-        </span>
-      </div>
+      <Alert type="info">
+        <strong>Simulated console module:</strong> Traffic policies, versions,
+        and endpoint routing rules are persisted locally in SQLite and do not
+        configure live AWS Route 53 Traffic Flow.
+      </Alert>
 
       {errorMessage ? (
         <ErrorState
@@ -467,13 +461,13 @@ export function TrafficPoliciesView() {
         />
       ) : null}
 
-      <section className="awsui-container overflow-hidden">
-        <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0 max-w-[580px]">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <h1 className="text-[20px] leading-6 font-bold tracking-[-0.015em] text-[#16191f]">
-                Traffic policies ({total})
-              </h1>
+      <Container
+        disableContentPaddings
+        header={
+          <Header
+            variant="h1"
+            counter={`(${total})`}
+            info={
               <button
                 type="button"
                 onClick={() =>
@@ -483,67 +477,68 @@ export function TrafficPoliciesView() {
               >
                 Info
               </button>
-            </div>
-            <p className="mt-1 text-[13px] leading-5 text-[#545b64]">
-              Manage weighted, latency, failover, geolocation, and geoproximity
-              routing policies and versions.
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="px-2.5"
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              disabled={isLoading}
-              aria-label="Refresh traffic policies"
-              title="Refresh traffic policies"
-              onClick={() => void fetchPolicies()}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={!selectedPolicy}
-              onClick={() => {
-                if (selectedPolicy) {
-                  setFormState({
-                    isOpen: true,
-                    mode: "edit",
-                    policy: selectedPolicy,
-                  });
-                }
-              }}
-            >
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={!selectedPolicy}
-              onClick={() => {
-                if (selectedPolicy) {
-                  setPolicyToDelete(selectedPolicy);
-                }
-              }}
-            >
-              Delete
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() =>
-                setFormState({ isOpen: true, mode: "create", policy: null })
-              }
-            >
-              Create traffic policy
-            </Button>
-          </div>
-        </div>
+            }
+            description="Manage weighted, latency, failover, geolocation, and geoproximity routing policies and versions."
+            actions={
+              <SpaceBetween direction="horizontal" size="xs">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="px-2.5"
+                  leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                  disabled={isLoading}
+                  aria-label="Refresh traffic policies"
+                  title="Refresh traffic policies"
+                  onClick={() => void fetchPolicies()}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={!selectedPolicy}
+                  onClick={() => {
+                    if (selectedPolicy) {
+                      setFormState({
+                        isOpen: true,
+                        mode: "edit",
+                        policy: selectedPolicy,
+                      });
+                    }
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={!selectedPolicy}
+                  onClick={() => {
+                    if (selectedPolicy) {
+                      setPolicyToDelete(selectedPolicy);
+                    }
+                  }}
+                >
+                  Delete
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  onClick={() =>
+                    setFormState({ isOpen: true, mode: "create", policy: null })
+                  }
+                >
+                  Create traffic policy
+                </Button>
+              </SpaceBetween>
+            }
+          >
+            Traffic policies
+          </Header>
+        }
+      >
 
         <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -743,7 +738,7 @@ export function TrafficPoliciesView() {
             ) : null}
           </>
         ) : null}
-      </section>
+      </Container>
 
       <TrafficPolicyFormModal
         isOpen={formState.isOpen}

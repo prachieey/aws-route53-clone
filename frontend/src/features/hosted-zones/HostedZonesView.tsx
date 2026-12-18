@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
   FileCode2,
   FileJson,
   RefreshCw,
@@ -15,7 +15,6 @@ import {
 import { ApiError } from "@/lib/api-client";
 import { OPEN_HELP_PANEL_EVENT } from "@/components/layout/ConsoleShell";
 import {
-  Breadcrumb,
   Button,
   ConfirmDialog,
   Dropdown,
@@ -43,7 +42,7 @@ import type {
 } from "./types";
 
 const TYPE_FILTER_OPTIONS = [
-  { value: "", label: "All zone types" },
+  { value: "", label: "All types" },
   { value: "public", label: "Public" },
   { value: "private", label: "Private" },
 ] as const;
@@ -51,8 +50,10 @@ const TYPE_FILTER_OPTIONS = [
 const SEARCH_DEBOUNCE_MS = 250;
 
 const ZONE_COLUMN_PREF_OPTIONS: readonly TableColumnPreferenceOption[] = [
-  { key: "name", label: "Domain name", alwaysVisible: true },
+  { key: "name", label: "Hosted zone name", alwaysVisible: true },
+  { key: "tier", label: "Tier" },
   { key: "zone_type", label: "Type" },
+  { key: "created_by", label: "Created by" },
   { key: "record_count", label: "Record count" },
   { key: "comment", label: "Description" },
   { key: "id", label: "Hosted zone ID" },
@@ -61,11 +62,12 @@ const ZONE_COLUMN_PREF_OPTIONS: readonly TableColumnPreferenceOption[] = [
 
 const DEFAULT_VISIBLE_ZONE_COLUMNS = [
   "name",
+  "tier",
   "zone_type",
+  "created_by",
   "record_count",
   "comment",
   "id",
-  "created_at",
 ] as const;
 
 const HOSTED_ZONES_PREFS_STORAGE_KEY = "route53_table_prefs_hosted_zones";
@@ -78,7 +80,8 @@ const DEFAULT_HOSTED_ZONE_PREFS: TablePreferencesValue = {
 };
 
 export function HostedZonesView() {
-  const { refreshSession } = useAuth();
+  const router = useRouter();
+  const { user, refreshSession } = useAuth();
   const toast = useToast();
 
   const { preferences, setPreferences } = usePersistedTablePreferences(
@@ -101,8 +104,8 @@ export function HostedZonesView() {
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [zoneTypeFilter, setZoneTypeFilter] = useState<HostedZoneType | "">("");
-  const [sortBy, setSortBy] = useState<HostedZoneSortBy>("created_at");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+  const [sortBy, setSortBy] = useState<HostedZoneSortBy>("name");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [page, setPage] = useState(1);
 
   const [formModalState, setFormModalState] = useState<{
@@ -365,10 +368,6 @@ export function HostedZonesView() {
 
   return (
     <div className="space-y-3">
-      <Breadcrumb
-        items={[{ label: "Route 53", href: "/" }, { label: "Hosted Zones" }]}
-      />
-
       {errorMessage ? (
         <ErrorState
           title="Could not load hosted zones"
@@ -377,280 +376,281 @@ export function HostedZonesView() {
         />
       ) : null}
 
-      {/* AWS Route 53 Hosted Zones Table Container */}
-      <section className="awsui-container overflow-hidden">
-        {/* Seamless Cloudscape Table Header Bar */}
-        <div className="flex flex-col gap-3 bg-white px-5 pt-4 pb-3 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0 max-w-[560px]">
-            <div className="flex flex-wrap items-baseline gap-2">
-              <h1 className="text-[20px] leading-6 font-bold tracking-[-0.015em] text-[#16191f]">
-                Hosted zones ({total})
-              </h1>
-              <button
-                type="button"
-                onClick={() =>
-                  window.dispatchEvent(new CustomEvent(OPEN_HELP_PANEL_EVENT))
-                }
-                className="text-[12px] font-bold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
-              >
-                Info
-              </button>
-            </div>
-            <p className="mt-1 text-[13px] leading-5 text-[#545b64]">
-              A hosted zone is a container for records, and records contain
-              information about how you want to route traffic for a specific
-              domain and its subdomains.
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              className="px-2.5"
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
-              disabled={isLoading}
-              aria-label="Refresh hosted zones"
-              title="Refresh hosted zones"
-              onClick={() => void fetchZones()}
-            />
-            <Dropdown
-              disabled={!selectedZone || isExporting}
-              triggerAriaLabel="Export selected hosted zone"
-              triggerClassName="h-[34px] rounded-[20px] border-[1.5px] border-[#0972d3] bg-white px-4 text-[13px] font-bold text-[#0972d3] hover:bg-[#f2f8fd] hover:border-[#033160] hover:text-[#033160] disabled:border-[#879596] disabled:text-[#545b64]"
-              triggerLabel={
-                <span className="inline-flex items-center gap-1.5">
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isExporting ? "Exporting..." : "Export"}</span>
-                </span>
-              }
-              items={[
-                {
-                  id: "export-json",
-                  label: "Export as JSON (.json)",
-                  icon: <FileJson className="h-3.5 w-3.5" />,
-                  onSelect: () => {
-                    void handleExportSelected("json");
-                  },
-                },
-                {
-                  id: "export-bind",
-                  label: "Export as BIND (.zone)",
-                  icon: <FileCode2 className="h-3.5 w-3.5" />,
-                  onSelect: () => {
-                    void handleExportSelected("bind");
-                  },
-                },
-              ]}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={!selectedZone}
-              onClick={() => {
-                if (selectedZone) {
-                  setFormModalState({
-                    isOpen: true,
-                    mode: "edit",
-                    zone: selectedZone,
-                  });
-                }
-              }}
-            >
-              Edit
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={!selectedZone}
-              onClick={() => {
-                if (selectedZone) {
-                  setZoneToDelete(selectedZone);
-                }
-              }}
-            >
-              Delete
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              onClick={() =>
-                setFormModalState({ isOpen: true, mode: "create", zone: null })
-              }
-            >
-              Create hosted zone
-            </Button>
-          </div>
-        </div>
-
-        {/* AWS Table Filter + Top-Right Inline Pagination & Preferences Gear */}
-        <div className="flex flex-col gap-2.5 border-b border-[#eaeded] bg-white px-5 pb-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="relative flex-1 sm:max-w-[380px]">
-              <label htmlFor="hosted-zones-search" className="sr-only">
-                Find hosted zones
-              </label>
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#545b64]"
-                aria-hidden="true"
-              />
-              <input
-                id="hosted-zones-search"
-                type="search"
-                value={searchInput}
-                placeholder="Search by domain name, description, or zone ID"
-                onChange={(event) => {
-                  setSearchInput(event.target.value);
-                  setPage(1);
-                }}
-                className="block h-[32px] w-full rounded-[8px] border border-[#879596] bg-white py-1 pr-8 pl-9 text-[13px] text-[#16191f] placeholder:italic placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25"
-              />
-              {searchInput ? (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setSearchInput("");
-                    setDebouncedSearch("");
-                    setPage(1);
-                  }}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[#545b64] hover:bg-[#f2f3f3] hover:text-[#16191f]"
-                >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="hosted-zones-type-filter"
-                className="whitespace-nowrap text-[12px] font-semibold text-[#545b64]"
-              >
-                Zone type
-              </label>
-              <div className="w-40">
-                <Select
-                  id="hosted-zones-type-filter"
-                  name="zone_type_filter"
-                  options={TYPE_FILTER_OPTIONS}
-                  value={zoneTypeFilter}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setZoneTypeFilter(
-                      value === "public" || value === "private" ? value : ""
-                    );
-                    setPage(1);
-                  }}
-                />
-              </div>
-            </div>
-
-            {hasActiveFilters ? (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="self-start text-[12px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline sm:self-center"
-              >
-                Clear filters
-              </button>
-            ) : null}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 self-end lg:self-center">
-            {!isLoading && total > 0 ? (
-              <div className="flex items-center gap-1 text-[13px] text-[#414d5c]">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
-                  aria-label="Previous hosted zones page (top)"
-                  className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <span className="min-w-[20px] text-center font-bold tabular-nums text-[#16191f]">
-                  {page}
-                </span>
-                {effectiveTotalPages > 1 ? (
-                  <span className="text-[12px] text-[#545b64]">
-                    / {effectiveTotalPages}
-                  </span>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={page >= effectiveTotalPages}
-                  onClick={() => setPage(page + 1)}
-                  aria-label="Next hosted zones page (top)"
-                  className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-
-            <div className="h-4 w-px bg-[#d5dbdb]" aria-hidden="true" />
-
+      {/* Top Page Title + Action Toolbar matching reference screenshot */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div className="flex items-baseline gap-2">
+            <h1 className="!text-[20px] !leading-7 font-bold text-[#16191f]">
+              {`Hosted zones (${total})`}
+            </h1>
             <button
               type="button"
-              onClick={() => setIsPreferencesOpen(true)}
-              aria-label="Hosted zones table preferences"
-              title="Preferences"
-              className="rounded-[6px] p-1.5 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent(OPEN_HELP_PANEL_EVENT))
+              }
+              className="text-[12px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
             >
-              <Settings className="h-4 w-4" aria-hidden="true" />
+              Info
             </button>
           </div>
+          <p className="mt-0.5 text-[12px] text-[#545b64]">
+            Search by zone name, ID, or description, or filter by zone type.
+          </p>
         </div>
 
-        {/* Embedded AWS Data Table */}
-        {!errorMessage ? (
-          <>
-            <HostedZonesTable
-              zones={zones}
-              isLoading={isLoading}
-              selectedZoneId={selectedZoneId}
-              sortBy={sortBy}
-              sortOrder={sortOrder}
-              hasActiveFilters={hasActiveFilters}
-              density={tableDensity}
-              wrapLines={wrapLines}
-              visibleColumns={visibleColumns}
-              onSelectZone={(zoneId) =>
-                setSelectedZoneId((prev) => (prev === zoneId ? null : zoneId))
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            className="px-2"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+            disabled={isLoading}
+            aria-label="Refresh hosted zones"
+            title="Refresh hosted zones"
+            onClick={() => void fetchZones()}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            disabled={!selectedZone}
+            onClick={() => {
+              if (selectedZone) {
+                router.push(
+                  `/hosted-zones/${encodeURIComponent(selectedZone.id)}`
+                );
               }
-              onCopyZoneId={(zoneId) => void handleCopyZoneId(zoneId)}
-              onSort={handleSort}
-              onEdit={(zone) =>
-                setFormModalState({ isOpen: true, mode: "edit", zone })
+            }}
+          >
+            View details
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            disabled={!selectedZone}
+            onClick={() => {
+              if (selectedZone) {
+                setFormModalState({
+                  isOpen: true,
+                  mode: "edit",
+                  zone: selectedZone,
+                });
               }
-              onDelete={(zone) => setZoneToDelete(zone)}
-              onCreateClick={() =>
-                setFormModalState({ isOpen: true, mode: "create", zone: null })
+            }}
+          >
+            Edit
+          </Button>
+          <Dropdown
+            disabled={!selectedZone || isExporting}
+            triggerAriaLabel="Export selected hosted zone"
+            triggerClassName="h-[30px] rounded-[4px] border border-[#879596] bg-white px-3 text-[12px] font-semibold text-[#16191f] hover:bg-[#fafafa] hover:border-[#545b64] disabled:border-[#d5dbdb] disabled:text-[#9ba7b6]"
+            triggerLabel={
+              <span>{isExporting ? "Exporting..." : "Export"}</span>
+            }
+            items={[
+              {
+                id: "export-json",
+                label: "Export as JSON (.json)",
+                icon: <FileJson className="h-3.5 w-3.5" />,
+                onSelect: () => {
+                  void handleExportSelected("json");
+                },
+              },
+              {
+                id: "export-bind",
+                label: "Export as BIND (.zone)",
+                icon: <FileCode2 className="h-3.5 w-3.5" />,
+                onSelect: () => {
+                  void handleExportSelected("bind");
+                },
+              },
+            ]}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            disabled={!selectedZone}
+            onClick={() => {
+              if (selectedZone) {
+                setZoneToDelete(selectedZone);
               }
-              onClearFilters={handleClearFilters}
-            />
+            }}
+          >
+            Delete
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={() =>
+              setFormModalState({ isOpen: true, mode: "create", zone: null })
+            }
+          >
+            Create hosted zone
+          </Button>
+        </div>
+      </div>
 
-            {!isLoading && total > 0 ? (
-              <HostedZonesPagination
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                totalPages={totalPages}
-                isLoading={isLoading}
-                onPageChange={(nextPage) => setPage(nextPage)}
-                onPageSizeChange={(nextSize) => {
-                  setPreferences({ ...preferences, pageSize: nextSize });
+      {/* Filter Input + Zone Type Select + Inline Pagination & Preferences Gear */}
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1 sm:max-w-[440px]">
+            <label htmlFor="hosted-zones-search" className="sr-only">
+              Find hosted zones
+            </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#545b64]"
+              aria-hidden="true"
+            />
+            <input
+              id="hosted-zones-search"
+              type="search"
+              value={searchInput}
+              placeholder="Filter hosted zones by name, ID, or description"
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setPage(1);
+              }}
+              className="block h-[30px] w-full rounded-[4px] border border-[#879596] bg-white py-1 pr-7 pl-8 text-[12.5px] text-[#16191f] placeholder:italic placeholder:text-[#687078] focus:border-[#0972d3] focus:outline-none focus:ring-2 focus:ring-[#0972d3]/25"
+            />
+            {searchInput ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchInput("");
+                  setDebouncedSearch("");
                   setPage(1);
                 }}
-              />
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-[#545b64] hover:bg-[#f2f3f3] hover:text-[#16191f]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             ) : null}
-          </>
-        ) : null}
-      </section>
+          </div>
+
+          <div className="w-36">
+            <label htmlFor="hosted-zones-type-filter" className="sr-only">
+              Zone type
+            </label>
+            <Select
+              id="hosted-zones-type-filter"
+              name="zone_type_filter"
+              options={TYPE_FILTER_OPTIONS}
+              value={zoneTypeFilter}
+              onChange={(event) => {
+                const value = event.target.value;
+                setZoneTypeFilter(
+                  value === "public" || value === "private" ? value : ""
+                );
+                setPage(1);
+              }}
+            />
+          </div>
+
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="self-start text-[12px] font-semibold text-[#0972d3] hover:text-[#033160] hover:underline sm:self-center"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 self-end lg:self-center">
+          <div className="flex items-center gap-1 text-[12.5px] text-[#414d5c]">
+            <button
+              type="button"
+              disabled={page <= 1 || isLoading}
+              onClick={() => setPage(page - 1)}
+              aria-label="Previous hosted zones page (top)"
+              className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <span className="min-w-[18px] text-center font-bold tabular-nums text-[#16191f]">
+              {page}
+            </span>
+            {effectiveTotalPages > 1 ? (
+              <span className="text-[12px] text-[#545b64]">
+                / {effectiveTotalPages}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              disabled={page >= effectiveTotalPages || isLoading}
+              onClick={() => setPage(page + 1)}
+              aria-label="Next hosted zones page (top)"
+              className="rounded p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="h-4 w-px bg-[#d5dbdb]" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={() => setIsPreferencesOpen(true)}
+            aria-label="Hosted zones table preferences"
+            title="Preferences"
+            className="rounded-[4px] p-1 text-[#414d5c] hover:bg-[#f2f3f3] hover:text-[#16191f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0972d3]"
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Data Table */}
+      {!errorMessage ? (
+        <div className="overflow-hidden border-t border-[#eaeded]">
+          <HostedZonesTable
+            zones={zones}
+            isLoading={isLoading}
+            selectedZoneId={selectedZoneId}
+            ownerLabel={user?.full_name || "admin"}
+            sortBy={sortBy}
+            sortOrder={sortOrder}
+            hasActiveFilters={hasActiveFilters}
+            density={tableDensity}
+            wrapLines={wrapLines}
+            visibleColumns={visibleColumns}
+            onSelectZone={(zoneId) =>
+              setSelectedZoneId((prev) => (prev === zoneId ? null : zoneId))
+            }
+            onCopyZoneId={(zoneId) => void handleCopyZoneId(zoneId)}
+            onSort={handleSort}
+            onEdit={(zone) =>
+              setFormModalState({ isOpen: true, mode: "edit", zone })
+            }
+            onDelete={(zone) => setZoneToDelete(zone)}
+            onCreateClick={() =>
+              setFormModalState({ isOpen: true, mode: "create", zone: null })
+            }
+            onClearFilters={handleClearFilters}
+          />
+
+          {!isLoading && total > 0 ? (
+            <HostedZonesPagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              totalPages={totalPages}
+              isLoading={isLoading}
+              onPageChange={(nextPage) => setPage(nextPage)}
+              onPageSizeChange={(nextSize) => {
+                setPreferences({ ...preferences, pageSize: nextSize });
+                setPage(1);
+              }}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <HostedZoneFormModal
         isOpen={formModalState.isOpen}
@@ -700,7 +700,7 @@ export function HostedZonesView() {
                 <span className="font-mono text-[12px]">{zoneToDelete.id}</span>
                 )?
               </p>
-              <p className="rounded-[8px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]">
+              <p className="rounded-[6px] border border-[#d13212] bg-[#fdf3f1] p-3 text-[12px] text-[#16191f]">
                 <strong>Warning:</strong> All associated DNS records (
                 {formatRecordCountLabel(zoneToDelete.record_count)}) in this
                 hosted zone will also be permanently deleted. This action cannot
